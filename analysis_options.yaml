@@ -1,5 +1,14 @@
 # Static analysis rules for the project.
 # This file follows the official `flutter create` template.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
 include: package:flutter_lints/flutter.yaml
 
 linter:
