@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:smart_app_lock/app/app_container.dart';
+import 'package:smart_app_lock/app/app_scope.dart';
+import 'package:smart_app_lock/app/theme/app_theme.dart';
+import 'package:smart_app_lock/data/models/app_security_level.dart';
+import 'package:smart_app_lock/data/models/protected_app.dart';
+import 'package:smart_app_lock/ui/screens/home/home_screen.dart';
+import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
+import 'package:smart_app_lock/ui/shell/main_shell.dart';
+
+void main() {
+  testWidgets('Home shows saved app counts and the saved active profile',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final AppContainer container = AppContainer.inMemory();
+    await container.protectedApps.add(
+      ProtectedApp(
+        packageName: 'com.example.sensitive',
+        label: 'Sensitive app',
+        addedAt: DateTime(2026, 1, 1),
+        securityLevel: AppSecurityLevel.sensitive,
+      ),
+    );
+    await container.protectedApps.add(
+      ProtectedApp(
+        packageName: 'com.example.critical',
+        label: 'Critical app',
+        addedAt: DateTime(2026, 1, 2),
+        securityLevel: AppSecurityLevel.critical,
+      ),
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          home: const MainShell(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text('2 apps'), findsOneWidget);
+    expect(find.text('Standard 0'), findsOneWidget);
+    expect(find.text('Sensitive 1'), findsOneWidget);
+    expect(find.text('Critical 1'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
+    expect(find.text('Phase 5 Complete'), findsNothing);
+    expect(find.text('Coming in the next phases'), findsNothing);
+    expect(find.text('Welcome back — everything you protect lives here.'),
+        findsNothing);
+  });
+
+  testWidgets('Home has exactly the four approved quick destinations',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MaterialApp(home: MainShell()));
+    await tester.pumpAndSettle();
+
+    for (final String key in <String>[
+      'quick_access_apps',
+      'quick_access_smart_rules',
+      'quick_access_profiles',
+      'quick_access_security_center',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget);
+    }
+    expect(find.byKey(const Key('quick_access_settings')), findsNothing);
+  });
+}

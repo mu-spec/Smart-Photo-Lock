@@ -18,10 +18,18 @@ void main() {
       expect(DsPalette.light.textPrimary, isNot(DsPalette.dark.textPrimary));
     });
 
-    test('dark palette is the brand navy + teal', () {
+    test('dark palette uses the coordinated dark teal system', () {
       expect(DsPalette.dark.background, AppColors.navy900);
       expect(DsPalette.dark.primary, AppColors.accent);
       expect(DsPalette.dark.surface, AppColors.navy800);
+    });
+
+    test('light palette matches the white-and-teal brand direction', () {
+      expect(DsPalette.light.background, const Color(0xFFFFFFFF));
+      expect(DsPalette.light.surface, const Color(0xFFFFFFFF));
+      expect(DsPalette.light.primary, AppColors.brandTeal);
+      expect(DsPalette.light.textPrimary, const Color(0xFF111827));
+      expect(DsPalette.light.mint, const Color(0xFFE7F6F1));
     });
 
     test('palettes convert to complete color schemes', () {
@@ -53,9 +61,14 @@ void main() {
       expect(t.labelSmall, isNotNull);
     });
 
-    test('text colors follow the palette', () {
+    test('text colors and screen-scale sizes follow the design tokens', () {
       final TextTheme t = DsTypography.buildTextTheme(DsPalette.light);
       expect(t.bodyMedium?.color, DsPalette.light.textPrimary);
+      expect(t.headlineSmall?.fontSize, 24);
+      expect(t.titleLarge?.fontSize, 20);
+      expect(t.titleSmall?.fontSize, 15);
+      expect(t.bodyMedium?.fontSize, 14);
+      expect(t.labelSmall?.fontSize, 11);
     });
   });
 

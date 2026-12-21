@@ -60,7 +60,9 @@ class DsSegmented<T> extends StatelessWidget {
           BorderSide(color: palette.border.withValues(alpha: 0.6)),
         ),
         textStyle: WidgetStatePropertyAll<TextStyle>(
-          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          Theme.of(context).textTheme.labelMedium!.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
         ),
       ),
     );

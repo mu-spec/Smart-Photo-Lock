@@ -35,7 +35,7 @@ void main() {
       (WidgetTester tester) async {
     debugDeveloperDiagnosticsOverride = false;
     await pumpHome(tester);
-    expect(find.byKey(const Key('quick_access_settings')), findsOneWidget,
+    expect(find.byKey(const Key('quick_access_security_center')), findsOneWidget,
         reason: 'Home rendered');
     expect(
       find.byKey(const Key('quick_access_diagnostics'), skipOffstage: false),

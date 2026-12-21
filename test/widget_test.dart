@@ -6,10 +6,10 @@ import 'package:smart_app_lock/ui/screens/apps/apps_screen.dart';
 import 'package:smart_app_lock/ui/screens/home/home_screen.dart';
 import 'package:smart_app_lock/ui/screens/security/security_screen.dart';
 import 'package:smart_app_lock/ui/screens/settings/settings_screen.dart';
+import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/smart_screen.dart';
 
-/// Phase 1C navigation tests: the five-tab shell must switch between
-/// Home / Apps / Smart / Security / Settings.
+/// The shell keeps the five primary destinations reachable and alive.
 void main() {
   Future<void> openTab(WidgetTester tester, String key) async {
     await tester.tap(find.byKey(Key(key)));
@@ -20,7 +20,7 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const SmartAppLockApp());
 
-    expect(find.text(HomeScreen.phaseLabel), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text(AppsScreen.description), findsNothing);
     expect(find.text(SettingsScreen.description), findsNothing);
   });
@@ -42,27 +42,40 @@ void main() {
     expect(find.text(SettingsScreen.description), findsOneWidget);
 
     await openTab(tester, 'nav_home');
-    expect(find.text(HomeScreen.phaseLabel), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text(SettingsScreen.description), findsNothing);
   });
 
-  testWidgets('quick access tiles jump to their tab',
+  testWidgets('four Home shortcuts open their existing destinations',
       (WidgetTester tester) async {
-    // Larger logical surface so all home tiles are visible & tappable.
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-
     await tester.pumpWidget(const SmartAppLockApp());
 
-    await tester.tap(find.byKey(const Key('quick_access_security')));
+    await tester.ensureVisible(find.byKey(const Key('quick_access_apps')));
+    await tester.tap(find.byKey(const Key('quick_access_apps')));
     await tester.pumpAndSettle();
-    expect(find.text(SecurityScreen.description), findsOneWidget);
+    expect(find.text(AppsScreen.description), findsOneWidget);
 
     await openTab(tester, 'nav_home');
-
-    await tester.tap(find.byKey(const Key('quick_access_settings')));
+    await tester.ensureVisible(find.byKey(const Key('quick_access_smart_rules')));
+    await tester.tap(find.byKey(const Key('quick_access_smart_rules')));
     await tester.pumpAndSettle();
-    expect(find.text(SettingsScreen.description), findsOneWidget);
+    expect(find.text(SmartScreen.description), findsOneWidget);
+
+    await openTab(tester, 'nav_home');
+    await tester.ensureVisible(find.byKey(const Key('quick_access_profiles')));
+    await tester.tap(find.byKey(const Key('quick_access_profiles')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilesScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+        find.byKey(const Key('quick_access_security_center')));
+    await tester.tap(find.byKey(const Key('quick_access_security_center')));
+    await tester.pumpAndSettle();
+    expect(find.text(SecurityScreen.description), findsOneWidget);
   });
 }

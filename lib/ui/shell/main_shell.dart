@@ -6,13 +6,8 @@ import '../screens/security/security_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/smart/smart_screen.dart';
 
-/// Main application shell: hosts the five top-level sections behind a
-/// Material 3 bottom [NavigationBar].
-///
-/// Tabs are kept alive with an [IndexedStack] so switching never loses
-/// scroll positions or in-progress state. Future screens (PIN setup, lock
-/// challenge, onboarding) are pushed as full-screen routes on top of this
-/// shell — the bottom bar belongs to the top-level sections only.
+/// Main shell for the five primary destinations. Tabs remain alive in an
+/// IndexedStack so switching preserves their state and scroll positions.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -23,19 +18,14 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
 
-  /// App-bar title per tab. Index order is the single source of truth for
-  /// both the [NavigationBar] destinations and the [IndexedStack] children.
   static const List<String> _titles = <String>[
-    'Smart App Lock',
+    '', // Home draws its own compact teal brand header.
     'Apps',
     'Smart',
     'Security',
     'Settings',
   ];
 
-  // Rebuilt with the shell so Home (Phase 7 / M2), the Security Center
-  // (Phase 9 / M1) and Apps (Phase 9 / M3: dismissed suggestions) learn when
-  // their tab becomes visible. Same types and order keep every tab's state.
   List<Widget> get _screens => <Widget>[
         HomeScreen(onNavigate: _selectTab, isActive: _selectedIndex == 0),
         AppsScreen(isActive: _selectedIndex == 1),
@@ -45,49 +35,50 @@ class _MainShellState extends State<MainShell> {
       ];
 
   void _selectTab(int index) {
-    if (index == _selectedIndex) {
-      return;
-    }
+    if (index == _selectedIndex) return;
     setState(() => _selectedIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
+    final double navLabelSize = MediaQuery.textScalerOf(context).scale(11);
+    final double navHeight = navLabelSize <= 11
+        ? 68
+        : 56 + navLabelSize * 1.1;
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_selectedIndex])),
+      appBar: _selectedIndex == 0
+          ? null
+          : AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(index: _selectedIndex, children: _screens),
       bottomNavigationBar: NavigationBar(
+        height: navHeight,
         selectedIndex: _selectedIndex,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: _selectTab,
         destinations: const <NavigationDestination>[
           NavigationDestination(
             key: Key('nav_home'),
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
             label: 'Home',
           ),
           NavigationDestination(
             key: Key('nav_apps'),
             icon: Icon(Icons.apps_outlined),
-            selectedIcon: Icon(Icons.apps),
             label: 'Apps',
           ),
           NavigationDestination(
             key: Key('nav_smart'),
             icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome),
             label: 'Smart',
           ),
           NavigationDestination(
             key: Key('nav_security'),
             icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
             label: 'Security',
           ),
           NavigationDestination(
             key: Key('nav_settings'),
             icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
             label: 'Settings',
           ),
         ],

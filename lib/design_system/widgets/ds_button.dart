@@ -111,8 +111,8 @@ class DsButton extends StatelessWidget {
   }
 
   double get _height => switch (size) {
-        DsButtonSize.small => 36,
-        DsButtonSize.medium => 44,
+        DsButtonSize.small => 44,
+        DsButtonSize.medium => 48,
         DsButtonSize.large => 52,
       };
 

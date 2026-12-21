@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Spacing scale — the only allowed gap/padding values in screens.
-///
-/// 4pt base grid: 2 · 4 · 8 · 12 · 16 · 24 · 32 · 48
+/// Shared 4 px spacing scale for screens and components.
 abstract final class DsSpacing {
   static const double xxs = 2;
   static const double xs = 4;
@@ -14,17 +12,16 @@ abstract final class DsSpacing {
   static const double xxxl = 48;
 }
 
-/// Reusable [EdgeInsets] presets built from the spacing scale.
 abstract final class DsInsets {
-  /// Standard padding for full-screen scroll views.
+  /// Standard full-screen content inset.
   static const EdgeInsets screen = EdgeInsets.fromLTRB(16, 8, 16, 24);
 
-  /// Default card content padding.
-  static const EdgeInsets card = EdgeInsets.all(DsSpacing.lg);
+  /// Compact default card inset for the new, denser visual language.
+  static const EdgeInsets card = EdgeInsets.all(DsSpacing.md);
 
-  /// Compact card padding (tiles, list rows).
-  static const EdgeInsets cardCompact = EdgeInsets.all(DsSpacing.md);
+  /// Compact tile/list-card inset.
+  static const EdgeInsets cardCompact = EdgeInsets.all(DsSpacing.sm);
 
-  /// Vertical padding of a single list row.
+  /// Vertical padding for a single list row.
   static const EdgeInsets row = EdgeInsets.symmetric(vertical: DsSpacing.sm);
 }

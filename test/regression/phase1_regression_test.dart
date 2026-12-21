@@ -18,6 +18,7 @@ import 'package:smart_app_lock/ui/screens/home/home_screen.dart';
 import 'package:smart_app_lock/ui/screens/pin/pin_setup_screen.dart';
 import 'package:smart_app_lock/ui/screens/security/security_screen.dart';
 import 'package:smart_app_lock/ui/screens/settings/settings_screen.dart';
+import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/smart_screen.dart';
 import 'package:smart_app_lock/ui/shell/main_shell.dart';
 import 'package:smart_app_lock/data/storage/impl/in_memory_local_database.dart';
@@ -37,7 +38,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(Scaffold), findsWidgets);
-      expect(find.text(HomeScreen.phaseLabel), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Smart App Lock'), findsWidgets);
     });
 
@@ -86,12 +87,12 @@ void main() {
 
       // Back to home.
       await go(tester, 'nav_home');
-      expect(find.text(HomeScreen.phaseLabel), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
 
       // And out again — state must remain consistent across switches.
       await go(tester, 'nav_apps');
       await go(tester, 'nav_home');
-      expect(find.text(HomeScreen.phaseLabel), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
 
     testWidgets('quick-access tiles jump to every section', (tester) async {
@@ -103,16 +104,22 @@ void main() {
 
       const Map<String, String> tiles = <String, String>{
         'quick_access_apps': 'Apps',
-        'quick_access_smart': 'Smart',
-        'quick_access_security': 'Security',
-        'quick_access_settings': 'Settings',
+        'quick_access_smart_rules': 'Smart Rules',
+        'quick_access_profiles': 'Security profiles',
+        'quick_access_security_center': 'Security Center',
       };
       for (final MapEntry<String, String> entry in tiles.entries) {
         await go(tester, 'nav_home');
+        await tester.ensureVisible(find.byKey(Key(entry.key)));
         await tester.tap(find.byKey(Key(entry.key)));
         await tester.pumpAndSettle();
-        // The app bar title now shows the destination section.
-        expect(find.text(entry.value), findsWidgets);
+        if (entry.key == 'quick_access_profiles') {
+          expect(find.byType(ProfilesScreen), findsOneWidget);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        } else {
+          expect(find.text(entry.value), findsWidgets);
+        }
         expect(tester.takeException(), isNull);
       }
     });

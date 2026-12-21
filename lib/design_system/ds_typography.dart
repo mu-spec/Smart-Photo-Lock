@@ -2,43 +2,44 @@ import 'package:flutter/material.dart';
 
 import 'ds_palette.dart';
 
-/// Typography foundation.
+/// Central typography for the application.
 ///
-/// Builds the full Material [TextTheme] from a [DsPalette] so text color
-/// automatically matches the active light/dark foundation.
+/// The app uses Android's native sans-serif (Roboto on Android) so there is
+/// one consistent, legible family without downloading or bundling a font.
+/// Components should use these theme roles instead of per-screen font sizes.
 abstract final class DsTypography {
-  /// Builds the app's text theme with palette-aware colors.
   static TextTheme buildTextTheme(DsPalette palette) {
     return TextTheme(
       displayLarge: const TextStyle(
-        fontSize: 44,
-        fontWeight: FontWeight.w800,
-        height: 1.1,
+        fontSize: 36,
+        fontWeight: FontWeight.w700,
+        height: 1.12,
         letterSpacing: -0.5,
       ),
       displaySmall: const TextStyle(
-        fontSize: 36,
-        fontWeight: FontWeight.w800,
-        height: 1.15,
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        height: 1.16,
         letterSpacing: -0.3,
       ),
       headlineLarge: const TextStyle(
-        fontSize: 30,
+        fontSize: 28,
         fontWeight: FontWeight.w700,
         height: 1.2,
+        letterSpacing: -0.2,
       ),
       headlineMedium: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
-        height: 1.25,
+        height: 1.22,
       ),
       headlineSmall: const TextStyle(
-        fontSize: 22,
+        fontSize: 24,
         fontWeight: FontWeight.w700,
-        height: 1.3,
+        height: 1.25,
       ),
       titleLarge: const TextStyle(
-        fontSize: 19,
+        fontSize: 20,
         fontWeight: FontWeight.w600,
         height: 1.3,
       ),
@@ -48,19 +49,19 @@ abstract final class DsTypography {
         height: 1.35,
       ),
       titleSmall: const TextStyle(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 1.35,
       ),
       bodyLarge: const TextStyle(
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
-        height: 1.5,
+        height: 1.45,
       ),
       bodyMedium: const TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w400,
-        height: 1.45,
+        height: 1.4,
       ),
       bodySmall: const TextStyle(
         fontSize: 12,
@@ -81,7 +82,7 @@ abstract final class DsTypography {
         fontSize: 11,
         fontWeight: FontWeight.w500,
         height: 1.3,
-        letterSpacing: 0.4,
+        letterSpacing: 0.2,
       ),
     ).apply(
       bodyColor: palette.textPrimary,
@@ -89,7 +90,7 @@ abstract final class DsTypography {
     );
   }
 
-  /// Fixed-width style for PINs, codes and technical values.
+  /// Fixed-width style reserved for PINs and technical identifiers.
   static const TextStyle mono = TextStyle(
     fontFamily: 'monospace',
     fontSize: 13,

@@ -327,8 +327,8 @@ void main() {
       expect(
           _inHome(find.text(HealthPresentation.checkingTitle)), findsOneWidget);
       expect(_inHome(find.text(HealthPresentation.secureTitle)), findsNothing);
-      final TextButton check =
-          tester.widget<TextButton>(find.byKey(const Key('home_check_again')));
+      final IconButton check =
+          tester.widget<IconButton>(find.byKey(const Key('home_check_again')));
       expect(check.onPressed, isNull, reason: 'disabled while checking');
       final int calls = fx.watcher.getHealthCalls;
 
