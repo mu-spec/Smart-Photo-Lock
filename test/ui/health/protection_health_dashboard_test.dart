@@ -146,6 +146,13 @@ Future<void> _openDetails(WidgetTester tester) async {
   expect(find.byType(ProtectionHealthScreen), findsOneWidget);
 }
 
+Future<void> _openDetailsDirect(WidgetTester tester) async {
+  await tester.state<NavigatorState>(find.byType(Navigator).first)
+      .pushNamed(RouteNames.protectionHealth);
+  await tester.pumpAndSettle();
+  expect(find.byType(ProtectionHealthScreen), findsOneWidget);
+}
+
 Future<void> _tapKey(WidgetTester tester, Key key) async {
   await tester.ensureVisible(find.byKey(key));
   await tester.pumpAndSettle();
@@ -203,11 +210,8 @@ void main() {
       expect(_inHome(find.text('PROTECTION STATUS')), findsOneWidget);
       expect(
           _inHome(find.text(HealthPresentation.secureTitle)), findsOneWidget);
-      expect(
-        _inHome(find.text('All protection checks passed on the last check.')),
-        findsOneWidget,
-      );
-      expect(_inHome(find.text('View details')), findsOneWidget);
+      expect(_inHome(find.text('1 protected app')), findsOneWidget);
+      expect(_inHome(find.text('Manage apps')), findsOneWidget);
       expect(find.byKey(const Key('home_top_issue')), findsNothing);
       expect(find.textContaining('100%'), findsNothing);
       // The old hard-coded placeholder rows are gone.
@@ -243,7 +247,7 @@ void main() {
       expect(
           _inHome(find.text(HealthPresentation.offlineTitle)), findsOneWidget);
       expect(
-        _inHome(find.text(HealthPresentation.offlineMessage)),
+        _inHome(find.text('Display over other apps was turned off')),
         findsOneWidget,
       );
       expect(
@@ -259,10 +263,19 @@ void main() {
 
       expect(
           _inHome(find.text(HealthPresentation.offlineTitle)), findsOneWidget);
-      expect(_inHome(find.textContaining('Setup is not finished')),
+      expect(_inHome(find.text('Finish setup to start protection.')),
           findsOneWidget);
+      expect(_inHome(find.text('Complete setup')), findsOneWidget);
       expect(find.textContaining('may not work'), findsNothing);
-      await _openDetails(tester);
+      await tester.state<NavigatorState>(find.byType(Navigator).first)
+          .pushNamed(RouteNames.protectionHealth);
+      await tester.pumpAndSettle();
+      await _tapKey(
+        tester,
+        const ValueKey<String>(
+          'health_issue_expand_protection_not_configured',
+        ),
+      );
       expect(_inDetails(find.text('Setup needed')), findsOneWidget);
       expect(_inDetails(find.text('Finish setting up protection')),
           findsOneWidget);
@@ -275,6 +288,10 @@ void main() {
       fx.overlay.overlayGranted = false; // never granted: setup
       await _pumpShell(tester, fx.container);
       await _openDetails(tester);
+      await _tapKey(
+        tester,
+        const ValueKey<String>('health_issue_expand_overlay_unavailable'),
+      );
       expect(
           _inDetails(find.text('Display over other apps is not allowed yet')),
           findsOneWidget);
@@ -284,18 +301,19 @@ void main() {
       await _tapKey(tester, const Key('health_check_again'));
       expect(_inDetails(find.text('Display over other apps was turned off')),
           findsOneWidget);
-      expect(_inDetails(find.text('Permission turned off')), findsOneWidget);
+      expect(_inDetails(find.text('Permission off')), findsOneWidget);
     });
 
     testWidgets('no protected apps reads as the user\'s choice',
         (WidgetTester tester) async {
       final _Fx fx = await _Fx.create(app: false);
       await _pumpShell(tester, fx.container);
-      expect(_inHome(find.textContaining('No apps are protected right now')),
+      expect(_inHome(find.text('Choose apps to start protecting them.')),
           findsOneWidget);
-      await _openDetails(tester);
-      expect(_inDetails(find.text('Your choice')), findsOneWidget);
-      expect(_inDetails(find.text('Choose apps')), findsOneWidget);
+      expect(_inHome(find.text('Choose apps')), findsOneWidget);
+      await tester.tap(_inHome(find.text('Choose apps')));
+      await tester.pumpAndSettle();
+      expect(find.text(AppsScreen.description), findsOneWidget);
     });
 
     testWidgets('UNKNOWN native health is never shown as SECURE',
@@ -506,6 +524,35 @@ void main() {
     });
 
     testWidgets(
+        'overlapping Accessibility issues share one repair action while both '
+        'checks remain available in details', (WidgetTester tester) async {
+      final _Fx fx = await _Fx.create();
+      fx.accessibility.enabled = false;
+      fx.installed.usageAccessGranted = false;
+      await _pumpShell(tester, fx.container);
+      await _openDetails(tester);
+
+      expect(find.byKey(const Key('health_repair_detection_offline')),
+          findsOneWidget);
+      expect(find.byKey(const Key('health_repair_accessibility_unavailable')),
+          findsNothing);
+      expect(find.byKey(const Key('health_repair_usage_access_unavailable')),
+          findsOneWidget);
+      await _tapKey(
+        tester,
+        const ValueKey<String>('health_issue_expand_detection_offline'),
+      );
+      expect(
+        _inDetails(find.text('Smart App Lock cannot see which app is open')),
+        findsOneWidget,
+      );
+      expect(
+        _inDetails(find.text('Accessibility service is not turned on')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
         'Accessibility and Usage Access repairs route to their setup '
         'screens', (WidgetTester tester) async {
       final _Fx fx = await _Fx.create();
@@ -534,7 +581,7 @@ void main() {
         (WidgetTester tester) async {
       final _Fx fx = await _Fx.create(pin: false, app: false);
       await _pumpShell(tester, fx.container);
-      await _openDetails(tester);
+      await _openDetailsDirect(tester);
       await _tapKey(
         tester,
         const Key('health_repair_protection_not_configured'),
@@ -547,7 +594,7 @@ void main() {
         (WidgetTester tester) async {
       final _Fx noApps = await _Fx.create(app: false);
       await _pumpShell(tester, noApps.container);
-      await _openDetails(tester);
+      await _openDetailsDirect(tester);
       await _tapKey(
         tester,
         const Key('health_repair_protection_not_configured'),
@@ -581,6 +628,10 @@ void main() {
       fx.watcher.settingsOpenResult = false;
       await _pumpShell(tester, fx.container);
       await _openDetails(tester);
+      await _tapKey(
+        tester,
+        const ValueKey<String>('health_issue_expand_background_restricted'),
+      );
 
       expect(
         tester
@@ -655,6 +706,12 @@ void main() {
       expect(_inHome(find.text(HealthPresentation.secureTitle)), findsOneWidget,
           reason: 'advisory never changes the state');
       await _openDetails(tester);
+      await _tapKey(
+        tester,
+        const ValueKey<String>(
+          'health_issue_expand_biometric_unavailable',
+        ),
+      );
       expect(
           _inDetails(find.text('No fingerprint is enrolled')), findsOneWidget);
       expect(_inDetails(find.text('Advisory')), findsOneWidget);

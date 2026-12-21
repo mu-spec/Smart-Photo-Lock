@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app_container.dart';
 import '../../../app/app_scope.dart';
+import '../../../app/router.dart';
 import '../../../design_system/design_system.dart';
 import '../../../protection/health/protection_health_engine.dart';
 import '../../../services/watcher_service.dart';
@@ -264,6 +265,8 @@ class _ProtectionHealthScreenState extends State<ProtectionHealthScreen> {
     final List<HealthIssue> advisories = issues
         .where((HealthIssue i) => i.severity == HealthIssueSeverity.advisory)
         .toList();
+    final List<List<HealthIssue>> problemGroups = _groupIssues(problems);
+    final List<List<HealthIssue>> advisoryGroups = _groupIssues(advisories);
     final bool canCheck = (controller?.available ?? false) && !_busy;
 
     return Scaffold(
@@ -319,9 +322,9 @@ class _ProtectionHealthScreenState extends State<ProtectionHealthScreen> {
                 problems.length == 1 ? 'Issue' : 'Issues (${problems.length})',
               ),
               const SizedBox(height: DsSpacing.md),
-              for (final HealthIssue issue in problems)
-                _IssueCard(
-                  issue: issue,
+              for (final List<HealthIssue> group in problemGroups)
+                _IssueGroupCard(
+                  issues: group,
                   busy: _busy || checking,
                   onRepair: _repair,
                 ),
@@ -330,9 +333,9 @@ class _ProtectionHealthScreenState extends State<ProtectionHealthScreen> {
               const SizedBox(height: DsSpacing.lg),
               const DsSectionTitle('Advisories'),
               const SizedBox(height: DsSpacing.md),
-              for (final HealthIssue issue in advisories)
-                _IssueCard(
-                  issue: issue,
+              for (final List<HealthIssue> group in advisoryGroups)
+                _IssueGroupCard(
+                  issues: group,
                   busy: _busy || checking,
                   onRepair: _repair,
                 ),
@@ -359,69 +362,280 @@ class _ProtectionHealthScreenState extends State<ProtectionHealthScreen> {
       );
 }
 
-class _IssueCard extends StatelessWidget {
-  const _IssueCard({
-    required this.issue,
+/// Groups overlapping engine checks that share one repair destination.
+/// The underlying issues remain intact and are individually available in the
+/// expanded details; only the repeated action is consolidated.
+List<List<HealthIssue>> _groupIssues(List<HealthIssue> issues) {
+  final List<List<HealthIssue>> groups = <List<HealthIssue>>[];
+  final Map<String, List<HealthIssue>> byRepair = <String, List<HealthIssue>>{};
+  for (final HealthIssue issue in issues) {
+    final HealthRepairPlan plan = HealthPresentation.repair(issue);
+    final String? key = switch (plan.kind) {
+      HealthRepairKind.openSetupScreen => 'setup:${plan.route}',
+      HealthRepairKind.openSystemSettings => 'settings:${plan.settingsTarget}',
+      HealthRepairKind.restartProtection => 'restart',
+      HealthRepairKind.openTab => 'tab:${plan.tab}',
+      HealthRepairKind.checkAgain => 'check_again',
+      HealthRepairKind.guidanceOnly => null,
+    };
+    if (key == null) {
+      groups.add(<HealthIssue>[issue]);
+      continue;
+    }
+    final List<HealthIssue>? group = byRepair[key];
+    if (group == null) {
+      final List<HealthIssue> created = <HealthIssue>[issue];
+      byRepair[key] = created;
+      groups.add(created);
+    } else {
+      group.add(issue);
+    }
+  }
+  return groups;
+}
+
+class _IssueGroupCard extends StatefulWidget {
+  const _IssueGroupCard({
+    required this.issues,
     required this.busy,
     required this.onRepair,
   });
 
-  final HealthIssue issue;
+  final List<HealthIssue> issues;
   final bool busy;
   final Future<void> Function(HealthIssue, HealthRepairPlan) onRepair;
 
   @override
+  State<_IssueGroupCard> createState() => _IssueGroupCardState();
+}
+
+class _IssueGroupCardState extends State<_IssueGroupCard> {
+  bool _expanded = false;
+
+  String _featureName(HealthComponent component) => switch (component) {
+        HealthComponent.protectionConfiguration => 'Protection setup',
+        HealthComponent.nativeEnforcement => 'Protection switch',
+        HealthComponent.overlay => 'Display over apps',
+        HealthComponent.accessibilityDetection => 'Accessibility',
+        HealthComponent.usageAccessDetection => 'Usage Access',
+        HealthComponent.watcher => 'Protection service',
+        HealthComponent.shield => 'Lock screen cover',
+        HealthComponent.notifications => 'Notifications',
+        HealthComponent.backgroundRestriction => 'Background activity',
+        HealthComponent.oemBackgroundControls => 'Phone battery controls',
+        HealthComponent.batterySaver => 'Battery Saver',
+        HealthComponent.biometric => 'Fingerprint unlock',
+        HealthComponent.nativeHealth => 'Protection engine',
+      };
+
+  IconData _featureIcon(HealthComponent component) => switch (component) {
+        HealthComponent.protectionConfiguration => Icons.tune_rounded,
+        HealthComponent.nativeEnforcement => Icons.power_settings_new_rounded,
+        HealthComponent.overlay => Icons.layers_rounded,
+        HealthComponent.accessibilityDetection => Icons.accessibility_new_rounded,
+        HealthComponent.usageAccessDetection => Icons.bar_chart_rounded,
+        HealthComponent.watcher => Icons.sync_rounded,
+        HealthComponent.shield => Icons.shield_rounded,
+        HealthComponent.notifications => Icons.notifications_active_rounded,
+        HealthComponent.backgroundRestriction => Icons.battery_alert_rounded,
+        HealthComponent.oemBackgroundControls => Icons.settings_suggest_rounded,
+        HealthComponent.batterySaver => Icons.battery_alert_rounded,
+        HealthComponent.biometric => Icons.fingerprint_rounded,
+        HealthComponent.nativeHealth => Icons.health_and_safety_rounded,
+      };
+
+  String _statusLabel(HealthIssueCategory category) => switch (category) {
+        HealthIssueCategory.setup => 'Setup needed',
+        HealthIssueCategory.userChoice => 'Your choice',
+        HealthIssueCategory.revoked => 'Permission off',
+        HealthIssueCategory.interrupted => 'Stopped',
+        HealthIssueCategory.restricted => 'Restricted',
+        HealthIssueCategory.uncertain => 'Unconfirmed',
+        HealthIssueCategory.advisory => 'Advisory',
+      };
+
+  String _actionLabel(HealthRepairPlan plan) {
+    if (plan.kind == HealthRepairKind.openSetupScreen) {
+      return switch (plan.route) {
+        RouteNames.overlaySetup => 'Allow',
+        RouteNames.accessibilitySetup => 'Set up',
+        RouteNames.usageAccess => 'Set up',
+        _ => 'Continue',
+      };
+    }
+    return switch (plan.kind) {
+      HealthRepairKind.openTab => plan.tab == HealthPresentation.appsTab
+          ? 'Choose apps'
+          : 'Set up',
+      HealthRepairKind.openSystemSettings => 'Settings',
+      HealthRepairKind.restartProtection => 'Restart',
+      HealthRepairKind.checkAgain => 'Check',
+      HealthRepairKind.guidanceOnly => '',
+      HealthRepairKind.openSetupScreen => 'Set up',
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final HealthIssueView view = HealthPresentation.issue(issue);
+    final HealthIssue primary = widget.issues.first;
+    final HealthIssueView view = HealthPresentation.issue(primary);
     final HealthRepairPlan plan = view.repair;
     final ThemeData theme = Theme.of(context);
     final DsPalette palette = context.dsColors;
+    final Color tone = view.tone.colorOf(palette);
+    final bool hasAction = plan.hasAction;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: DsSpacing.md),
+      padding: const EdgeInsets.only(bottom: DsSpacing.sm),
       child: DsCard(
         key: ValueKey<String>(
-          'health_issue_${issue.code.id}_${issue.component.id}',
+          'health_issue_${primary.code.id}_${primary.component.id}',
         ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            DsStatusPill(label: view.categoryLabel, tone: view.tone),
-            const SizedBox(height: DsSpacing.sm),
-            Text(
-              view.title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: tone.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(_featureIcon(primary.component),
+                      size: 18, color: tone),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _featureName(primary.component),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          DsStatusPill(
+                            label: _statusLabel(primary.category),
+                            tone: view.tone,
+                          ),
+                          if (widget.issues.length > 1)
+                            Text(
+                              '${widget.issues.length} checks',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (hasAction) ...<Widget>[
+                  const SizedBox(width: 4),
+                  DsButton(
+                    key: ValueKey<String>('health_repair_${primary.code.id}'),
+                    label: _actionLabel(plan),
+                    size: DsButtonSize.medium,
+                    variant: primary.severity == HealthIssueSeverity.advisory
+                        ? DsButtonVariant.outline
+                        : DsButtonVariant.primary,
+                    onPressed: widget.busy
+                        ? null
+                        : () => widget.onRepair(primary, plan),
+                  ),
+                ],
+                const SizedBox(width: 2),
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: IconButton(
+                    key: ValueKey<String>(
+                        'health_issue_expand_${primary.code.id}'),
+                    tooltip: _expanded ? 'Hide details' : 'Show details',
+                    padding: EdgeInsets.zero,
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    icon: Icon(
+                      _expanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: DsSpacing.xs),
-            Text(
-              view.explanation,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: palette.textSecondary,
-              ),
-            ),
-            if (plan.guidance != null) ...<Widget>[
-              const SizedBox(height: DsSpacing.sm),
-              Text(
-                plan.guidance!,
-                key: ValueKey<String>('health_guidance_${issue.code.id}'),
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            if (plan.hasAction) ...<Widget>[
-              const SizedBox(height: DsSpacing.md),
-              DsButton(
-                key: ValueKey<String>('health_repair_${issue.code.id}'),
-                label: plan.label!,
-                variant: issue.severity == HealthIssueSeverity.advisory
-                    ? DsButtonVariant.outline
-                    : DsButtonVariant.primary,
-                onPressed: busy ? null : () => onRepair(issue, plan),
-              ),
+            if (_expanded) ...<Widget>[
+              const Divider(height: 16),
+              for (int index = 0; index < widget.issues.length; index++) ...<Widget>[
+                if (index > 0) const SizedBox(height: 10),
+                _IssueExplanation(
+                  issue: widget.issues[index],
+                  showIssueKey: index > 0,
+                ),
+              ],
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _IssueExplanation extends StatelessWidget {
+  const _IssueExplanation({
+    required this.issue,
+    required this.showIssueKey,
+  });
+
+  final HealthIssue issue;
+  final bool showIssueKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final HealthIssueView view = HealthPresentation.issue(issue);
+    final ThemeData theme = Theme.of(context);
+    final DsPalette palette = context.dsColors;
+    return Column(
+      key: showIssueKey
+          ? ValueKey<String>(
+              'health_issue_${issue.code.id}_${issue.component.id}',
+            )
+          : null,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          view.title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          view.explanation,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: palette.textSecondary,
+            height: 1.35,
+          ),
+        ),
+        if (view.repair.guidance != null) ...<Widget>[
+          const SizedBox(height: 5),
+          Text(
+            view.repair.guidance!,
+            key: ValueKey<String>('health_guidance_${issue.code.id}'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
     );
   }
 }
