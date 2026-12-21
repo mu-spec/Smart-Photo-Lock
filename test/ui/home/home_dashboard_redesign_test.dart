@@ -54,8 +54,8 @@ void main() {
     expect(lastTile.bottom, lessThanOrEqualTo(viewport.bottom));
     expect(find.byKey(const Key('home_brand_header')), findsOneWidget);
     expect(find.text('2 apps'), findsOneWidget);
-    expect(find.text('2 types'), findsOneWidget);
-    expect(find.text('Per-app levels'), findsOneWidget);
+    expect(find.text('Mixed'), findsOneWidget);
+    expect(find.text('App level'), findsOneWidget);
     expect(find.text('0 · 1 · 1'), findsNothing);
     expect(find.text('Std · Sens · Crit'), findsNothing);
     expect(find.text('Normal'), findsOneWidget);
@@ -74,14 +74,21 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MainShell()));
     await tester.pumpAndSettle();
 
-    for (final String key in <String>[
+    final List<String> tileKeys = <String>[
       'quick_access_apps',
       'quick_access_smart_rules',
       'quick_access_profiles',
       'quick_access_security_center',
-    ]) {
+    ];
+    for (final String key in tileKeys) {
       expect(find.byKey(Key(key)), findsOneWidget);
     }
+    final double tileHeight =
+        tester.getSize(find.byKey(Key(tileKeys.first))).height;
+    for (final String key in tileKeys.skip(1)) {
+      expect(tester.getSize(find.byKey(Key(key))).height, tileHeight);
+    }
+    expect(find.text('Security Profiles'), findsOneWidget);
     expect(find.byKey(const Key('quick_access_settings')), findsNothing);
   });
 }

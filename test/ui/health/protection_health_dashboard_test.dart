@@ -212,6 +212,8 @@ void main() {
           _inHome(find.text(HealthPresentation.secureTitle)), findsOneWidget);
       expect(_inHome(find.text('1 protected app')), findsOneWidget);
       expect(_inHome(find.text('Manage apps')), findsOneWidget);
+      expect(_inHome(find.byKey(const Key('home_status_details'))),
+          findsOneWidget);
       expect(find.byKey(const Key('home_top_issue')), findsNothing);
       expect(find.textContaining('100%'), findsNothing);
       // The old hard-coded placeholder rows are gone.
@@ -308,12 +310,30 @@ void main() {
         (WidgetTester tester) async {
       final _Fx fx = await _Fx.create(app: false);
       await _pumpShell(tester, fx.container);
+      expect(_inHome(find.text(HealthPresentation.offlineTitle)), findsNothing);
+      expect(_inHome(find.text('Not Active')), findsOneWidget);
+      expect(find.text('None'), findsOneWidget);
       expect(_inHome(find.text('Choose apps to start protecting them.')),
           findsOneWidget);
       expect(_inHome(find.text('Choose apps')), findsOneWidget);
+      expect(_inHome(find.byKey(const Key('home_status_details'))),
+          findsOneWidget);
       await tester.tap(_inHome(find.text('Choose apps')));
       await tester.pumpAndSettle();
       expect(find.text(AppsScreen.description), findsOneWidget);
+    });
+
+    testWidgets(
+        'no-apps state keeps its warning title when a required permission is '
+        'missing', (WidgetTester tester) async {
+      final _Fx fx = await _Fx.create(app: false);
+      fx.overlay.overlayGranted = false;
+      await _pumpShell(tester, fx.container);
+
+      expect(_inHome(find.text(HealthPresentation.offlineTitle)), findsOneWidget);
+      expect(_inHome(find.text('Not Active')), findsNothing);
+      expect(_inHome(find.byKey(const Key('home_status_details'))),
+          findsOneWidget);
     });
 
     testWidgets('UNKNOWN native health is never shown as SECURE',
@@ -439,6 +459,7 @@ void main() {
           findsOneWidget);
       expect(_inHome(find.text(HealthPresentation.secureTitle)), findsNothing);
       expect(find.byKey(const Key('home_check_again')), findsNothing);
+      expect(find.byKey(const Key('home_status_details')), findsOneWidget);
     });
   });
 

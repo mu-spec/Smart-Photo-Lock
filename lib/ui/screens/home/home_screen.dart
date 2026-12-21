@@ -381,6 +381,25 @@ class _ProtectionStatusCard extends StatelessWidget {
         issue.cause == HealthCause.noProtectedApps);
     final bool setupIncomplete = problems.any((HealthIssue issue) =>
         issue.cause == HealthCause.setupIncomplete);
+    final Map<HealthComponent, ComponentStatus> components =
+        report?.components ?? const <HealthComponent, ComponentStatus>{};
+    final bool detectionReady =
+        components[HealthComponent.accessibilityDetection] ==
+                ComponentStatus.operational ||
+            components[HealthComponent.usageAccessDetection] ==
+                    ComponentStatus.operational &&
+                components[HealthComponent.watcher] ==
+                    ComponentStatus.operational;
+    final bool noAppsChecksReady = noApps &&
+        report != null &&
+        problems.length == 1 &&
+        !report.stale &&
+        components[HealthComponent.nativeHealth] ==
+            ComponentStatus.operational &&
+        components[HealthComponent.overlay] == ComponentStatus.operational &&
+        detectionReady;
+    final String displayTitle =
+        noAppsChecksReady ? 'Not Active' : status.title;
 
     final String? actionLabel;
     final VoidCallback? action;
@@ -473,6 +492,18 @@ class _ProtectionStatusCard extends StatelessWidget {
             ),
           )
         : const SizedBox.shrink();
+    final Widget details = SizedBox(
+      width: 48,
+      height: 48,
+      child: IconButton(
+        key: const Key('home_status_details'),
+        tooltip: 'Protection details',
+        padding: EdgeInsets.zero,
+        onPressed: onOpenDetails,
+        icon: Icon(Icons.info_outline_rounded,
+            color: palette.primary, size: 21),
+      ),
+    );
     final Widget information = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -492,7 +523,7 @@ class _ProtectionStatusCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    status.title,
+                    displayTitle,
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: tone,
                       fontWeight: FontWeight.w800,
@@ -503,6 +534,7 @@ class _ProtectionStatusCard extends StatelessWidget {
                 ],
               ),
             ),
+            details,
             refresh,
           ],
         ),
@@ -535,7 +567,7 @@ class _ProtectionStatusCard extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Protection status: ${status.title}. $message',
+      label: 'Protection status: $displayTitle. $message',
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
@@ -614,8 +646,28 @@ class _SummaryCard extends StatelessWidget {
         ? '…'
         : appsReadFailed
             ? 'Unavailable'
-            : '${levelsInUse.length} '
-                '${levelsInUse.length == 1 ? 'type' : 'types'}';
+            : appCount == 0
+                ? 'None'
+                : levelsInUse.length > 1
+                    ? 'Mixed'
+                    : switch (levelsInUse.first) {
+                        AppSecurityLevel.standard => 'Standard',
+                        AppSecurityLevel.sensitive => 'Sensitive',
+                        AppSecurityLevel.critical => 'Critical',
+                      };
+    final Color levelColor = switch (levelValue) {
+      'Standard' => palette.primary,
+      'Sensitive' => palette.warning,
+      'Critical' => palette.info,
+      'Mixed' => palette.textPrimary,
+      _ => palette.textSecondary,
+    };
+    final DsIconTone levelTone = switch (levelValue) {
+      'Standard' => DsIconTone.mint,
+      'Sensitive' => DsIconTone.amber,
+      'Critical' => DsIconTone.blue,
+      _ => DsIconTone.lavender,
+    };
     final String profileValue = loading
         ? '…'
         : profilesReadFailed
@@ -644,15 +696,17 @@ class _SummaryCard extends StatelessWidget {
                 label: 'Protected apps',
                 value: appValue,
                 tone: DsIconTone.mint,
+                valueColor: palette.primary,
               ),
             ),
             Container(width: 1, height: 48, color: palette.border),
             Expanded(
               child: _SummaryMetric(
                 icon: Icons.stacked_bar_chart_rounded,
-                label: 'Per-app levels',
+                label: 'App level',
                 value: levelValue,
-                tone: DsIconTone.amber,
+                tone: levelTone,
+                valueColor: levelColor,
                 onTap: onApps,
               ),
             ),
@@ -663,6 +717,7 @@ class _SummaryCard extends StatelessWidget {
                 label: 'Active profile',
                 value: profileValue,
                 tone: DsIconTone.blue,
+                valueColor: palette.info,
               ),
             ),
           ],
@@ -678,6 +733,7 @@ class _SummaryMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.tone,
+    required this.valueColor,
     this.onTap,
   });
 
@@ -685,6 +741,7 @@ class _SummaryMetric extends StatelessWidget {
   final String label;
   final String value;
   final DsIconTone tone;
+  final Color valueColor;
   final VoidCallback? onTap;
 
   @override
@@ -705,7 +762,10 @@ class _SummaryMetric extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 value,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                style: text.titleSmall?.copyWith(
+                  color: valueColor,
+                  fontWeight: FontWeight.w700,
+                ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -742,60 +802,70 @@ class _QuickAccessGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final double scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final double tileHeight =
+        102 + ((scale - 1).clamp(0.0, 2.0) * 44).toDouble();
+
+    Widget tile({
+      required Key key,
+      required IconData icon,
+      required String label,
+      required DsIconTone tone,
+      required VoidCallback onTap,
+    }) =>
+        Expanded(
+          child: _QuickTile(
+            key: key,
+            height: tileHeight,
+            icon: icon,
+            label: label,
+            tone: tone,
+            onTap: onTap,
+          ),
+        );
+
     return Column(
       children: <Widget>[
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: _QuickTile(
-                  key: const Key('quick_access_apps'),
-                  icon: Icons.apps_rounded,
-                  label: 'Apps',
-                  tone: DsIconTone.mint,
-                  onTap: onApps,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _QuickTile(
-                  key: const Key('quick_access_smart_rules'),
-                  icon: Icons.bolt_rounded,
-                  label: 'Smart Rules',
-                  tone: DsIconTone.amber,
-                  onTap: onRules,
-                ),
-              ),
-            ],
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            tile(
+              key: const Key('quick_access_apps'),
+              icon: Icons.apps_rounded,
+              label: 'Apps',
+              tone: DsIconTone.mint,
+              onTap: onApps,
+            ),
+            const SizedBox(width: 8),
+            tile(
+              key: const Key('quick_access_smart_rules'),
+              icon: Icons.bolt_rounded,
+              label: 'Smart Rules',
+              tone: DsIconTone.amber,
+              onTap: onRules,
+            ),
+          ],
         ),
         const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: _QuickTile(
-                  key: const Key('quick_access_profiles'),
-                  icon: Icons.layers_rounded,
-                  label: 'Profiles',
-                  tone: DsIconTone.lavender,
-                  onTap: onProfiles,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _QuickTile(
-                  key: const Key('quick_access_security_center'),
-                  icon: Icons.verified_user_rounded,
-                  label: 'Security Center',
-                  tone: DsIconTone.blue,
-                  onTap: onSecurityCenter,
-                ),
-              ),
-            ],
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            tile(
+              key: const Key('quick_access_profiles'),
+              icon: Icons.layers_rounded,
+              label: 'Security Profiles',
+              tone: DsIconTone.lavender,
+              onTap: onProfiles,
+            ),
+            const SizedBox(width: 8),
+            tile(
+              key: const Key('quick_access_security_center'),
+              icon: Icons.verified_user_rounded,
+              label: 'Security Center',
+              tone: DsIconTone.blue,
+              onTap: onSecurityCenter,
+            ),
+          ],
         ),
       ],
     );
@@ -805,12 +875,14 @@ class _QuickAccessGrid extends StatelessWidget {
 class _QuickTile extends StatelessWidget {
   const _QuickTile({
     super.key,
+    required this.height,
     required this.icon,
     required this.label,
     required this.tone,
     required this.onTap,
   });
 
+  final double height;
   final IconData icon;
   final String label;
   final DsIconTone tone;
@@ -821,6 +893,7 @@ class _QuickTile extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final DsPalette palette = context.dsColors;
     return Container(
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         boxShadow: <BoxShadow>[
@@ -833,23 +906,25 @@ class _QuickTile extends StatelessWidget {
       ),
       child: DsCard(
         margin: EdgeInsets.zero,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.all(8),
         onTap: onTap,
-        child: Row(
-          children: <Widget>[
-            DsIconBadge(icon: icon, tone: tone, size: 34, iconSize: 19),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
+        child: SizedBox(
+          height: height - 16,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              DsIconBadge(icon: icon, tone: tone, size: 44, iconSize: 24),
+              const SizedBox(height: 6),
+              Text(
                 label,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
+                textAlign: TextAlign.center,
                 maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
