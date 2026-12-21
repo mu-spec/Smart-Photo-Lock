@@ -169,42 +169,46 @@ class _HomeScreenState extends State<HomeScreen> {
       child: SafeArea(
         child: ListView(
           key: const Key('home_dashboard'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.only(bottom: 20),
           children: <Widget>[
             const _BrandHeader(),
-            const SizedBox(height: 12),
-            _ProtectionStatusCard(
-              controller: _health,
-              onOpenDetails: _openDetails,
-            ),
-            const SizedBox(height: 10),
-            _SummaryCard(
-              apps: _protectedApps,
-              profiles: _profiles,
-              appsReadFailed: _appsReadFailed,
-              profilesReadFailed: _profilesReadFailed,
-              loading: _summaryLoading,
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: <Widget>[
-                Text('Quick access', style: Theme.of(context).textTheme.titleLarge),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _QuickAccessGrid(
-              onApps: () => widget.onNavigate?.call(1),
-              onRules: () => widget.onNavigate?.call(2),
-              onProfiles: _openProfiles,
-              onSecurityCenter: () => widget.onNavigate?.call(3),
-            ),
-            if (developerDiagnosticsEnabled) ...<Widget>[
-              const SizedBox(height: 16),
-              _DeveloperShortcut(
-                onTap: () => Navigator.of(context)
-                    .pushNamed(RouteNames.detectionDiagnostics),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _ProtectionStatusCard(
+                    controller: _health,
+                    onOpenDetails: _openDetails,
+                  ),
+                  const SizedBox(height: 12),
+                  _SummaryCard(
+                    apps: _protectedApps,
+                    profiles: _profiles,
+                    appsReadFailed: _appsReadFailed,
+                    profilesReadFailed: _profilesReadFailed,
+                    loading: _summaryLoading,
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Quick access',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  _QuickAccessGrid(
+                    onApps: () => widget.onNavigate?.call(1),
+                    onRules: () => widget.onNavigate?.call(2),
+                    onProfiles: _openProfiles,
+                    onSecurityCenter: () => widget.onNavigate?.call(3),
+                  ),
+                  if (developerDiagnosticsEnabled) ...<Widget>[
+                    const SizedBox(height: 16),
+                    _DeveloperShortcut(
+                      onTap: () => Navigator.of(context)
+                          .pushNamed(RouteNames.detectionDiagnostics),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -220,10 +224,10 @@ class _BrandHeader extends StatelessWidget {
     final DsPalette palette = context.dsColors;
     final TextTheme text = Theme.of(context).textTheme;
     final double scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final double headerHeight =
-        116 + ((scale - 1).clamp(0.0, 1.5) * 40).toDouble();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+    final double headerHeight = 166 + ((scale - 1).clamp(0.0, 1.2) * 32);
+    return ClipPath(
+      key: const Key('home_brand_header'),
+      clipper: _HeaderBottomCurve(),
       child: SizedBox(
         height: headerHeight,
         child: Stack(
@@ -232,14 +236,14 @@ class _BrandHeader extends StatelessWidget {
             ColoredBox(color: palette.primary),
             CustomPaint(painter: _HeaderCurvePainter(palette)),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
               child: Row(
                 children: <Widget>[
                   const BrandShieldIllustration(
-                    size: 68,
+                    size: 104,
                     semanticLabel: 'Smart App Lock shield and lock',
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -247,16 +251,16 @@ class _BrandHeader extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           'Smart App Lock',
-                          style: text.titleLarge?.copyWith(
+                          style: text.headlineSmall?.copyWith(
                             color: palette.onPrimary,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 7),
                         Text(
                           'Lock apps. Keep privacy.',
-                          style: text.bodySmall?.copyWith(
-                            color: palette.onPrimary.withValues(alpha: 0.86),
+                          style: text.bodyMedium?.copyWith(
+                            color: palette.onPrimary.withValues(alpha: 0.9),
                           ),
                         ),
                       ],
@@ -270,6 +274,19 @@ class _BrandHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HeaderBottomCurve extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(0, size.height * 0.86)
+    ..quadraticBezierTo(size.width * 0.52, size.height * 1.08,
+        size.width, size.height * 0.84)
+    ..lineTo(size.width, 0)
+    ..close();
+
+  @override
+  bool shouldReclip(_HeaderBottomCurve oldClipper) => false;
 }
 
 class _HeaderCurvePainter extends CustomPainter {
@@ -341,105 +358,180 @@ class _ProtectionStatusCard extends StatelessWidget {
             ? 'Fix protection'
             : 'View details';
     final Color tone = status.level.tone.colorOf(palette);
+    final Widget illustration = Container(
+      width: 108,
+      height: 108,
+      decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          BrandShieldIllustration(size: 86, semanticLabel: null),
+          Positioned(
+            right: 4,
+            bottom: 5,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: tone,
+                shape: BoxShape.circle,
+                border: Border.all(color: palette.surface, width: 3),
+              ),
+              child: Icon(status.level.icon, color: palette.onPrimary, size: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+    final Widget refresh = available
+        ? IconButton(
+            key: const Key('home_check_again'),
+            tooltip: 'Check again',
+            onPressed: checking
+                ? null
+                : () => unawaited(health!.refresh(afterChange: true)),
+            icon: checking
+                ? SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: palette.primary,
+                    ),
+                  )
+                : Icon(Icons.refresh_rounded, color: palette.primary, size: 23),
+          )
+        : const SizedBox.shrink();
+    final Widget heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'PROTECTION STATUS',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: palette.textSecondary,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          status.title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: tone,
+            fontWeight: FontWeight.w800,
+            height: 1.12,
+          ),
+        ),
+      ],
+    );
 
     return Semantics(
       container: true,
       label: 'Protection status: ${status.title}',
-      child: DsCard(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: palette.textPrimary.withValues(alpha: 0.07),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: DsCard(
         key: const Key('home_protection_status'),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: tone.withValues(alpha: 0.11),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(status.level.icon, color: tone, size: 23),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool compact = constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18;
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text(
-                        'PROTECTION STATUS',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: palette.textSecondary,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
+                      SizedBox(
+                        height: 108,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: <Widget>[
+                            illustration,
+                            if (available)
+                              Positioned(right: 0, top: 0, child: refresh),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        status.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: tone,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        status.message,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.textSecondary,
-                        ),
-                      ),
+                      const SizedBox(height: 12),
+                      heading,
                     ],
-                  ),
-                ),
-                if (available)
-                  IconButton(
-                    key: const Key('home_check_again'),
-                    tooltip: 'Check again',
-                    onPressed: checking
-                        ? null
-                        : () => unawaited(health!.refresh(afterChange: true)),
-                    icon: checking
-                        ? SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: palette.primary,
-                            ),
-                          )
-                        : Icon(Icons.refresh, color: palette.primary, size: 20),
-                  ),
-              ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    illustration,
+                    const SizedBox(width: 16),
+                    Expanded(child: heading),
+                    refresh,
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              status.message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: palette.textSecondary,
+                height: 1.4,
+              ),
             ),
             if (problems.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                problems.length == 1
-                    ? HealthPresentation.issue(problems.first).title
-                    : '${HealthPresentation.issue(problems.first).title} '
-                        '(+${problems.length - 1} more)',
-                key: const Key('home_top_issue'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: tone.withValues(alpha: 0.2)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(Icons.info_outline_rounded, color: tone, size: 20),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        problems.length == 1
+                            ? HealthPresentation.issue(problems.first).title
+                            : '${HealthPresentation.issue(problems.first).title} '
+                                '(+${problems.length - 1} more)',
+                        key: const Key('home_top_issue'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: palette.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
             if (actionLabel != null) ...<Widget>[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
                 child: DsButton(
                   label: actionLabel,
-                  size: DsButtonSize.small,
+                  size: DsButtonSize.large,
                   variant: DsButtonVariant.primary,
                   onPressed: onOpenDetails,
                 ),
               ),
             ],
           ],
+        ),
         ),
       ),
     );
@@ -464,7 +556,6 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final DsPalette palette = context.dsColors;
-    final TextTheme text = Theme.of(context).textTheme;
     final List<ProtectedApp>? savedApps = apps;
     final Map<AppSecurityLevel, int> counts = <AppSecurityLevel, int>{
       for (final AppSecurityLevel level in AppSecurityLevel.values) level: 0,
@@ -474,7 +565,6 @@ class _SummaryCard extends StatelessWidget {
         counts.update(app.securityLevel, (int count) => count + 1);
       }
     }
-
     final String appCount = loading
         ? '…'
         : appsReadFailed
@@ -485,68 +575,57 @@ class _SummaryCard extends StatelessWidget {
         : profilesReadFailed
             ? 'Unavailable'
             : profiles?.active.name ?? 'Unavailable';
-    final String appSuffix = !loading && !appsReadFailed
-        ? savedApps?.length == 1
-            ? ' app'
-            : ' apps'
-        : '';
+    final String levels = loading
+        ? '…'
+        : appsReadFailed
+            ? 'Unavailable'
+            : '${counts[AppSecurityLevel.standard] ?? 0} · '
+                '${counts[AppSecurityLevel.sensitive] ?? 0} · '
+                '${counts[AppSecurityLevel.critical] ?? 0}';
 
-    return DsCard(
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: palette.textPrimary.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: DsCard(
       key: const Key('home_summary'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Column(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _SummaryMetric(
-                  icon: Icons.grid_view_rounded,
-                  label: 'Protected apps',
-                  value: appCount,
-                  valueSuffix: appSuffix,
-                ),
-              ),
-              Container(width: 1, height: 34, color: palette.border),
-              Expanded(
-                child: _SummaryMetric(
-                  icon: Icons.layers_outlined,
-                  label: 'Profile',
-                  value: profileName,
-                  tone: DsIconTone.lavender,
-                ),
-              ),
-            ],
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Protected apps',
+              value: appCount,
+              suffix: 'apps',
+              tone: palette.primary,
+            ),
           ),
-          if (savedApps != null) ...<Widget>[
-            const SizedBox(height: 9),
-            Text(
-              'Per-app levels',
-              style: text.labelSmall?.copyWith(color: palette.textSecondary),
+          Container(width: 1, height: 46, color: palette.border),
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Profile',
+              value: profileName,
+              tone: palette.info,
             ),
-            const SizedBox(height: 5),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                for (final AppSecurityLevel level in AppSecurityLevel.values)
-                  _LevelCount(level: level, count: counts[level] ?? 0),
-              ],
+          ),
+          Container(width: 1, height: 46, color: palette.border),
+          Expanded(
+            child: _SummaryMetric(
+              label: 'Std · Sens · Crit',
+              value: levels,
+              tone: palette.lavenderForeground,
             ),
-          ] else if (loading) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              'Loading app levels…',
-              style: text.bodySmall?.copyWith(color: palette.textSecondary),
-            ),
-          ] else if (appsReadFailed) ...<Widget>[
-            const SizedBox(height: 8),
-            Text(
-              'App levels unavailable',
-              style: text.bodySmall?.copyWith(color: palette.textSecondary),
-            ),
-          ],
+          ),
         ],
+      ),
       ),
     );
   }
@@ -554,78 +633,43 @@ class _SummaryCard extends StatelessWidget {
 
 class _SummaryMetric extends StatelessWidget {
   const _SummaryMetric({
-    required this.icon,
     required this.label,
     required this.value,
-    this.valueSuffix = '',
-    this.tone = DsIconTone.mint,
+    required this.tone,
+    this.suffix,
   });
 
-  final IconData icon;
   final String label;
   final String value;
-  final String valueSuffix;
-  final DsIconTone tone;
+  final String? suffix;
+  final Color tone;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final DsPalette palette = context.dsColors;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          DsIconBadge(icon: icon, tone: tone, size: 34, iconSize: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  label,
-                  style: text.bodySmall?.copyWith(color: palette.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '$value$valueSuffix',
-                  style: text.titleSmall,
-                ),
-              ],
+          Text(
+            label,
+            style: text.bodySmall?.copyWith(color: palette.textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            suffix == null ? value : '$value $suffix',
+            style: text.titleSmall?.copyWith(
+              color: tone,
+              fontWeight: FontWeight.w800,
             ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LevelCount extends StatelessWidget {
-  const _LevelCount({required this.level, required this.count});
-
-  final AppSecurityLevel level;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final DsPalette palette = context.dsColors;
-    final (Color background, Color foreground) = switch (level) {
-      AppSecurityLevel.standard => (palette.mint, palette.primary),
-      AppSecurityLevel.sensitive => (palette.paleBlue, palette.info),
-      AppSecurityLevel.critical => (palette.lavender, palette.lavenderForeground),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(DsRadii.pill),
-      ),
-      child: Text(
-        '${level.label} $count',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-            ),
       ),
     );
   }
@@ -657,6 +701,7 @@ class _QuickAccessGrid extends StatelessWidget {
                   key: const Key('quick_access_apps'),
                   icon: Icons.grid_view_rounded,
                   label: 'Apps',
+                  subtitle: 'Choose what to protect',
                   tone: DsIconTone.mint,
                   onTap: onApps,
                 ),
@@ -667,6 +712,7 @@ class _QuickAccessGrid extends StatelessWidget {
                   key: const Key('quick_access_smart_rules'),
                   icon: Icons.bolt_outlined,
                   label: 'Smart Rules',
+                  subtitle: 'Automate your locks',
                   tone: DsIconTone.amber,
                   onTap: onRules,
                 ),
@@ -684,6 +730,7 @@ class _QuickAccessGrid extends StatelessWidget {
                   key: const Key('quick_access_profiles'),
                   icon: Icons.layers_outlined,
                   label: 'Security Profiles',
+                  subtitle: 'Manage your profiles',
                   tone: DsIconTone.lavender,
                   onTap: onProfiles,
                 ),
@@ -694,6 +741,7 @@ class _QuickAccessGrid extends StatelessWidget {
                   key: const Key('quick_access_security_center'),
                   icon: Icons.shield_outlined,
                   label: 'Security Center',
+                  subtitle: 'Review protection health',
                   tone: DsIconTone.blue,
                   onTap: onSecurityCenter,
                 ),
@@ -711,33 +759,60 @@ class _QuickTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
+    required this.subtitle,
     required this.tone,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final String subtitle;
   final DsIconTone tone;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return DsCard(
-      margin: EdgeInsets.zero,
-      padding: const EdgeInsets.all(10),
-      onTap: onTap,
-      child: Row(
-        children: <Widget>[
-          DsIconBadge(icon: icon, tone: tone, size: 36, iconSize: 19),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.titleSmall,
-            ),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: context.dsColors.textPrimary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
+      ),
+      child: DsCard(
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 15),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          DsIconBadge(icon: icon, tone: tone, size: 56, iconSize: 29),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.dsColors.textSecondary,
+              height: 1.3,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
       ),
     );
   }

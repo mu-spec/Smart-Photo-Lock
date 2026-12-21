@@ -48,10 +48,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byKey(const Key('home_brand_header')), findsOneWidget);
     expect(find.text('2 apps'), findsOneWidget);
-    expect(find.text('Standard 0'), findsOneWidget);
-    expect(find.text('Sensitive 1'), findsOneWidget);
-    expect(find.text('Critical 1'), findsOneWidget);
+    expect(find.text('0 · 1 · 1'), findsOneWidget);
+    expect(find.text('Std · Sens · Crit'), findsOneWidget);
+    expect(find.text('Standard 0'), findsNothing);
+    expect(find.text('Sensitive 1'), findsNothing);
+    expect(find.text('Critical 1'), findsNothing);
     expect(find.text('Normal'), findsOneWidget);
     expect(find.text('Phase 5 Complete'), findsNothing);
     expect(find.text('Coming in the next phases'), findsNothing);
