@@ -1285,7 +1285,6 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                   key: Key('app_toggle_${app.packageName}'),
                   value: isProtected,
                   activeThumbColor: context.dsColors.primary,
-                  visualDensity: VisualDensity.compact,
                   onChanged:
                       container == null ? null : (_) => _toggleProtection(app),
                 ),

@@ -567,7 +567,6 @@ class _SmartScreenState extends State<SmartScreen> {
               key: Key('smart_toggle_${rule.id}'),
               value: rule.enabled,
               activeThumbColor: context.dsColors.primary,
-              visualDensity: VisualDensity.compact,
               onChanged: busy ? null : (bool v) => _toggle(rule, v),
             ),
           ),
