@@ -571,7 +571,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('sc_rec_action_${_R.setupAppsId}')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
       expect(fx.watcher.authorizePackageCalls, 0);
     });
 
@@ -894,7 +894,7 @@ void main() {
       );
       await tester.tap(find.byKey(Key('sc_rec_action_${_R.levelsId}')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
       expect(find.byKey(const Key('app_suggestion_$_wa')), findsOneWidget,
           reason: 'the same Phase 8 suggestion, applied only in Apps');
 

@@ -166,7 +166,7 @@ void main() {
       await _pumpApps(tester, fx.c);
       expect(_levelText(tester, _wa),
           AppsScreen.levelSuffix(AppSecurityLevel.standard));
-      expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+      expect(find.byKey(const Key('app_status_$_wa')), findsOneWidget);
       expect(_levelLabel(_ig), findsNothing);
       await tester.tap(_tile(_ig));
       await tester.pumpAndSettle();

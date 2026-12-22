@@ -74,7 +74,7 @@ void main() {
       await tester.pumpWidget(const SmartAppLockApp());
 
       await go(tester, 'nav_apps');
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
 
       await go(tester, 'nav_smart');
       expect(find.text(SmartScreen.description), findsOneWidget);

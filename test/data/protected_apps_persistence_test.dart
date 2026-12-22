@@ -199,7 +199,7 @@ void main() {
             .value,
         isTrue,
       );
-      expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+      expect(find.byKey(const Key('app_status_com.whatsapp')), findsOneWidget);
     });
 
     testWidgets('resume without store changes keeps the current state',

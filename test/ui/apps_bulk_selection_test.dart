@@ -123,7 +123,11 @@ void main() {
     // Selection mode exits; switches are back and reflect the new state.
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byType(Switch), findsNWidgets(3));
-    expect(find.text(AppsScreen.protectedLabel), findsNWidgets(2));
+    expect(
+      find.byKey(const Key('app_status_com.whatsapp')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('app_status_com.gmail')), findsOneWidget);
   });
 
   testWidgets('bulk Protect skips apps that are already protected',

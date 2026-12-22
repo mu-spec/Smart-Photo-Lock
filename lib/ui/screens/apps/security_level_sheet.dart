@@ -91,14 +91,22 @@ class SecurityLevelSheet extends StatelessWidget {
               child: Text(title(appLabel), style: text.titleMedium),
             ),
             const SizedBox(height: DsSpacing.sm),
-            DsCard(
+            Container(
               key: const Key('security_level_notice'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.sm,
+                vertical: DsSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: context.dsColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(DsRadii.md),
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Icon(
                     Icons.info_outline,
-                    size: 20,
+                    size: 18,
                     color: context.dsColors.textSecondary,
                   ),
                   const SizedBox(width: DsSpacing.sm),
@@ -204,17 +212,25 @@ class _LevelOption extends StatelessWidget {
         selected: selected,
         child: ListTile(
           key: SecurityLevelSheet.optionKey(level),
-          minVerticalPadding: DsSpacing.sm,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          minVerticalPadding: DsSpacing.xs,
           contentPadding: EdgeInsets.zero,
           selected: selected,
           selectedColor: context.dsColors.primary,
           leading: Icon(
-            selected
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked,
+            Icons.shield_outlined,
+            color: switch (level) {
+              AppSecurityLevel.standard => context.dsColors.success,
+              AppSecurityLevel.sensitive => context.dsColors.warning,
+              AppSecurityLevel.critical => context.dsColors.danger,
+            },
           ),
           title: Text(selected ? '${level.label} (current)' : level.label),
           subtitle: Text(level.description),
+          trailing: selected
+              ? Icon(Icons.check_circle, color: context.dsColors.primary)
+              : null,
           onTap: onTap,
         ),
       ),

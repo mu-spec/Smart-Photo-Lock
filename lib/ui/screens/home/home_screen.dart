@@ -383,20 +383,27 @@ class _ProtectionStatusCard extends StatelessWidget {
         issue.cause == HealthCause.setupIncomplete);
     final Map<HealthComponent, ComponentStatus> components =
         report?.components ?? const <HealthComponent, ComponentStatus>{};
-    final bool detectionReady =
+    // No protected apps is a user-choice state, not a protection failure.
+    // Only use the neutral label when the live checks required to protect an
+    // app are otherwise healthy; any genuine issue keeps its warning headline.
+    final bool accessibilityReady =
         components[HealthComponent.accessibilityDetection] ==
-                ComponentStatus.operational ||
-            components[HealthComponent.usageAccessDetection] ==
-                    ComponentStatus.operational &&
-                components[HealthComponent.watcher] ==
-                    ComponentStatus.operational;
+            ComponentStatus.operational;
+    final bool usagePathReady =
+        components[HealthComponent.usageAccessDetection] ==
+                ComponentStatus.operational &&
+            components[HealthComponent.watcher] ==
+                ComponentStatus.operational;
+    final bool detectionReady = accessibilityReady || usagePathReady;
     final bool noAppsChecksReady = noApps &&
+        appCount == 0 &&
         report != null &&
         problems.length == 1 &&
         !report.stale &&
         components[HealthComponent.nativeHealth] ==
             ComponentStatus.operational &&
         components[HealthComponent.overlay] == ComponentStatus.operational &&
+        components[HealthComponent.shield] == ComponentStatus.operational &&
         detectionReady;
     final String displayTitle =
         noAppsChecksReady ? 'Not Active' : status.title;
@@ -912,8 +919,16 @@ class _QuickTile extends StatelessWidget {
           height: height - 16,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              DsIconBadge(icon: icon, tone: tone, size: 44, iconSize: 24),
+              Center(
+                child: DsIconBadge(
+                  icon: icon,
+                  tone: tone,
+                  size: 44,
+                  iconSize: 24,
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 label,

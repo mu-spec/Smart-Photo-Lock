@@ -320,7 +320,7 @@ void main() {
           findsOneWidget);
       await tester.tap(_inHome(find.text('Choose apps')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets(
@@ -620,7 +620,7 @@ void main() {
         tester,
         const Key('health_repair_protection_not_configured'),
       );
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets(

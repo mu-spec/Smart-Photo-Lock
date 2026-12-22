@@ -520,7 +520,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('sc_score_choose_apps')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets('5. PIN set, no protected apps -> setup (apps step only)',

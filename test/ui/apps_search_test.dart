@@ -126,7 +126,7 @@ void main() {
 
     await search(tester, 'what');
     expect(find.text('WhatsApp'), findsOneWidget);
-    expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsOneWidget);
     expect(find.text(AppsScreen.unlockedLabel), findsNothing);
   });
 }

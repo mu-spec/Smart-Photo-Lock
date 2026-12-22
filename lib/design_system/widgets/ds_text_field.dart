@@ -16,6 +16,7 @@ abstract final class DsInputDecor {
     String? errorText,
     String? helperText,
     bool filled = true,
+    bool compact = false,
   }) {
     final OutlineInputBorder base = OutlineInputBorder(
       borderRadius: BorderRadius.circular(DsRadii.md),
@@ -30,6 +31,7 @@ abstract final class DsInputDecor {
       helperText: helperText,
       helperMaxLines: 2,
       filled: filled,
+      isDense: compact,
       fillColor: palette.surface,
       labelStyle: TextStyle(color: palette.textSecondary),
       hintStyle: TextStyle(color: palette.textSecondary.withValues(alpha: 0.7)),
@@ -45,7 +47,10 @@ abstract final class DsInputDecor {
       focusedErrorBorder: base.copyWith(
         borderSide: BorderSide(color: palette.danger, width: 1.6),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: compact ? 9 : 14,
+      ),
     );
   }
 
@@ -98,6 +103,7 @@ class DsTextField extends StatefulWidget {
     this.textInputAction,
     this.maxLines = 1,
     this.textCapitalization = TextCapitalization.none,
+    this.compact = false,
   });
 
   final TextEditingController? controller;
@@ -120,6 +126,7 @@ class DsTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final int maxLines;
   final TextCapitalization textCapitalization;
+  final bool compact;
 
   @override
   State<DsTextField> createState() => _DsTextFieldState();
@@ -163,6 +170,7 @@ class _DsTextFieldState extends State<DsTextField> {
         trailingIcon: trailing,
         errorText: widget.errorText,
         helperText: widget.helperText,
+        compact: widget.compact,
       ),
     );
   }

@@ -30,7 +30,7 @@ void main() {
     await tester.pumpWidget(const SmartAppLockApp());
 
     await openTab(tester, 'nav_apps');
-    expect(find.text(AppsScreen.description), findsOneWidget);
+    expect(find.text(AppsScreen.title), findsOneWidget);
 
     await openTab(tester, 'nav_smart');
     expect(find.text(SmartScreen.description), findsOneWidget);
@@ -56,7 +56,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('quick_access_apps')));
     await tester.tap(find.byKey(const Key('quick_access_apps')));
     await tester.pumpAndSettle();
-    expect(find.text(AppsScreen.description), findsOneWidget);
+    expect(find.text(AppsScreen.title), findsOneWidget);
 
     await openTab(tester, 'nav_home');
     await tester.ensureVisible(find.byKey(const Key('quick_access_smart_rules')));

@@ -338,7 +338,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('sc_choose_apps')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets('3. one protected app', (WidgetTester tester) async {
@@ -770,12 +770,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('sc_manage_apps')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
 
       await _openSecurity(tester);
       await tester.tap(find.byKey(const Key('sc_critical_manage')));
       await tester.pumpAndSettle();
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets(
@@ -820,7 +820,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(ProtectionHealthScreen), findsNothing);
-      expect(find.text(AppsScreen.description), findsOneWidget);
+      expect(find.text(AppsScreen.title), findsOneWidget);
     });
 
     testWidgets(

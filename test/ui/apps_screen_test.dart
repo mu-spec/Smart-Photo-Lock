@@ -69,14 +69,14 @@ void main() {
     await pumpApps(tester, container: container);
 
     expect(find.text(AppsScreen.title), findsOneWidget);
-    expect(find.text(AppsScreen.description), findsOneWidget);
+    expect(find.text(AppsScreen.description), findsNothing);
     expect(find.text('2 apps'), findsOneWidget);
 
     expect(find.text('WhatsApp'), findsOneWidget);
     expect(find.text('Instagram'), findsOneWidget);
     expect(find.text('Settings'), findsNothing); // system app filtered
 
-    expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsOneWidget);
     expect(find.text(AppsScreen.unlockedLabel), findsOneWidget);
 
     // Fallback icons render for both rows (no PNGs seeded).
@@ -134,7 +134,7 @@ void main() {
 
     expect(find.text(AppsScreen.errorTitle), findsOneWidget);
     expect(find.text(AppsScreen.unlockedLabel), findsNothing);
-    expect(find.text(AppsScreen.protectedLabel), findsNothing);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsNothing);
   });
 
   testWidgets('protection status reflects the protected-apps repository',
@@ -143,7 +143,7 @@ void main() {
 
     // Nothing protected yet: two "Not locked" pills.
     expect(find.text(AppsScreen.unlockedLabel), findsNWidgets(2));
-    expect(find.text(AppsScreen.protectedLabel), findsNothing);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsNothing);
 
     // Protect Instagram through the repository, rebuild the SAME
     // container, and the status flips to Protected.
@@ -156,7 +156,7 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApps(tester, container: container);
-    expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+    expect(find.byKey(const Key('app_status_com.instagram')), findsOneWidget);
     expect(find.text(AppsScreen.unlockedLabel), findsOneWidget);
   });
 }

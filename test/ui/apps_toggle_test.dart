@@ -68,7 +68,7 @@ void main() {
 
     expect(tester.widget<Switch>(switchFor('com.whatsapp')).value, isTrue);
     expect(find.text('WhatsApp protected ✓'), findsOneWidget); // snackbar
-    expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsOneWidget);
     expect(find.text(AppsScreen.unlockedLabel), findsNWidgets(2));
 
     // Persisted through the repository.
@@ -115,7 +115,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpApps(tester, container: container);
     expect(tester.widget<Switch>(switchFor('com.instagram')).value, isTrue);
-    expect(find.text(AppsScreen.protectedLabel), findsOneWidget);
+    expect(find.byKey(const Key('app_status_com.whatsapp')), findsOneWidget);
   });
 
   testWidgets('toggling off inside the Protected filter removes the row',

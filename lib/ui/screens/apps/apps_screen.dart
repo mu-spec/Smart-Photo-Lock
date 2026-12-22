@@ -37,12 +37,13 @@ class AppsScreen extends StatefulWidget {
   /// Security Center, so the dismissed set is re-read on tab return.
   final bool isActive;
 
-  /// Shown as the screen subtitle (also asserted by the navigation tests).
+  /// Kept as a reusable concise description for callers that need it; the
+  /// Apps list itself omits repeated helper copy to match the approved UI.
   static const String description =
       'Choose which apps to protect and manage your locked list.';
 
-  static const String title = 'Protect your apps';
-  static const String protectedLabel = 'Locked';
+  static const String title = 'Apps';
+  static const String protectedLabel = 'Protected';
   static const String unlockedLabel = 'Unlocked';
   static const String errorTitle = 'Could not load apps';
   static const String retryLabel = 'Retry';
@@ -50,7 +51,7 @@ class AppsScreen extends StatefulWidget {
   static const String emptyMessage =
       'No lockable apps were found on this device.';
   static const String unavailableMessage = 'App discovery is unavailable.';
-  static const String searchHint = 'Search apps by name';
+  static const String searchHint = 'Search apps';
   static const String noMatchTitle = 'No apps match';
   static const String noMatchMessage = 'Try a different name.';
   static const String clearSearchLabel = 'Clear search';
@@ -946,7 +947,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               DsSpacing.lg,
-              DsSpacing.sm + 2,
+              DsSpacing.sm,
               DsSpacing.lg,
               0,
             ),
@@ -983,24 +984,11 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
               DsSpacing.lg,
               DsSpacing.sm,
             ),
-            child: Text(
-              AppsScreen.description,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.dsColors.textSecondary,
-                  ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              DsSpacing.lg,
-              DsSpacing.sm,
-              DsSpacing.lg,
-              DsSpacing.sm,
-            ),
             child: DsTextField(
               key: const Key('apps_search_field'),
               controller: _searchController,
               hint: AppsScreen.searchHint,
+              compact: true,
               leadingIcon: const Icon(Icons.search),
               trailingIcon: _query.isEmpty
                   ? null
@@ -1149,11 +1137,23 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
             if (_selectionMode) {
               return ListTile(
                 key: Key('app_row_${app.packageName}'),
-                leading: Checkbox(
-                  key: Key('app_check_${app.packageName}'),
-                  value: _selected.contains(app.packageName),
-                  activeColor: context.dsColors.primary,
-                  onChanged: (_) => _toggleSelected(app.packageName),
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    repository == null
+                        ? const SizedBox(width: 40)
+                        : AppIcon(
+                            packageName: app.packageName,
+                            repository: repository,
+                          ),
+                    const SizedBox(width: DsSpacing.sm),
+                    Checkbox(
+                      key: Key('app_check_${app.packageName}'),
+                      value: _selected.contains(app.packageName),
+                      activeColor: context.dsColors.primary,
+                      onChanged: (_) => _toggleSelected(app.packageName),
+                    ),
+                  ],
                 ),
                 title: Text(
                   app.label,
@@ -1164,6 +1164,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                   isProtected
                       ? AppsScreen.protectedLabel
                       : AppsScreen.unlockedLabel,
+                  key: Key('app_status_${app.packageName}'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: isProtected
                             ? context.dsColors.success
@@ -1209,6 +1210,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                       isProtected
                           ? AppsScreen.protectedLabel
                           : AppsScreen.unlockedLabel,
+                      key: Key('app_status_${app.packageName}'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: isProtected
                                 ? context.dsColors.success
@@ -1217,17 +1219,37 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                     ),
                     if (isProtected && (levelSaving || level != null))
                       Flexible(
-                        child: Text(
-                          levelSaving
-                              ? AppsScreen.levelSavingSuffix
-                              : AppsScreen.levelSuffix(level!),
-                          key: Key('app_level_${app.packageName}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: context.dsColors.textSecondary),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            if (!levelSaving && level != null) ...<Widget>[
+                              Icon(
+                                Icons.shield_outlined,
+                                size: 13,
+                                color: _levelTone(context, level),
+                              ),
+                              const SizedBox(width: 2),
+                            ],
+                            Flexible(
+                              child: Text(
+                                levelSaving
+                                    ? AppsScreen.levelSavingSuffix
+                                    : AppsScreen.levelSuffix(level!),
+                                key: Key('app_level_${app.packageName}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: levelSaving || level == null
+                                          ? context.dsColors.textSecondary
+                                          : _levelTone(context, level),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     if (isProtected && !levelSaving && held != null)
@@ -1263,6 +1285,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                   key: Key('app_toggle_${app.packageName}'),
                   value: isProtected,
                   activeThumbColor: context.dsColors.primary,
+                  visualDensity: VisualDensity.compact,
                   onChanged:
                       container == null ? null : (_) => _toggleProtection(app),
                 ),
@@ -1272,6 +1295,13 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
         );
     }
   }
+
+  Color _levelTone(BuildContext context, AppSecurityLevel level) =>
+      switch (level) {
+        AppSecurityLevel.standard => context.dsColors.success,
+        AppSecurityLevel.sensitive => context.dsColors.warning,
+        AppSecurityLevel.critical => context.dsColors.danger,
+      };
 
   /// Distinguishes why the visible list is empty: the name query matched
   /// nothing, the query matches something but the group filter has no
@@ -1338,15 +1368,15 @@ class _MessageCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
-              width: 64,
-              height: 64,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
                 color: palette.textSecondary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 30, color: palette.textSecondary),
+              child: Icon(icon, size: 25, color: palette.textSecondary),
             ),
-            const SizedBox(height: DsSpacing.lg),
+            const SizedBox(height: DsSpacing.md),
             Text(
               title,
               style: Theme.of(context).textTheme.titleMedium,
