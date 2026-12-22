@@ -221,12 +221,12 @@ Future<void> _systemBack(WidgetTester tester) async {
 
 void main() {
   group('33. list states (SIMULATED)', () {
-    testWidgets('empty: heading, intro, empty card, Create enabled',
+    testWidgets('empty: heading, no intro copy, empty card, Create enabled',
         (WidgetTester tester) async {
       final _Fx fx = await _Fx.create();
       await _pump(tester, fx);
       expect(find.text(_T.heading), findsOneWidget);
-      expect(find.text(SmartScreen.description), findsOneWidget);
+      expect(find.text(SmartScreen.description), findsNothing);
       expect(find.byKey(const Key('smart_rules_empty')), findsOneWidget);
       expect(find.text(_T.emptyTitle), findsOneWidget);
       expect(find.text(_T.create), findsOneWidget);
@@ -301,7 +301,9 @@ void main() {
       expect(find.descendant(of: r1, matching: find.text('Critical')),
           findsOneWidget);
       expect(
-          find.descendant(of: r1, matching: find.text('On')), findsOneWidget);
+        tester.widget<Switch>(find.byKey(const Key('smart_toggle_r1'))).value,
+        isTrue,
+      );
       final Finder r2 = find.byKey(const Key('smart_rule_r2'));
       expect(
         find.descendant(
@@ -311,7 +313,9 @@ void main() {
       expect(find.descendant(of: r2, matching: find.text('At least Sensitive')),
           findsOneWidget);
       expect(
-          find.descendant(of: r2, matching: find.text('Off')), findsOneWidget);
+        tester.widget<Switch>(find.byKey(const Key('smart_toggle_r2'))).value,
+        isFalse,
+      );
       // No "active now" claims anywhere.
       expect(find.textContaining('Active'), findsNothing);
     });

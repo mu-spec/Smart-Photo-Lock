@@ -29,6 +29,7 @@ import 'package:smart_app_lock/services/impl/static_accessibility_lock_service.d
 import 'package:smart_app_lock/services/impl/static_watcher_service.dart';
 import 'package:smart_app_lock/ui/screens/pin/pin_unlock_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/smart_screen.dart';
+import 'package:smart_app_lock/ui/screens/smart/smart_home_screen.dart';
 
 typedef _L = AppSecurityLevel;
 
@@ -222,11 +223,11 @@ void main() {
     ]) {
       await _go(tester, tab);
     }
+    expect(find.byType(SmartHomeScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('smart_home_rules')));
+    await tester.pumpAndSettle();
     expect(find.byType(SmartScreen), findsOneWidget);
-    expect(find.text(SmartScreen.description), findsOneWidget);
-    // Phase 10 / M2 (intentional change from M1, where the tab was a
-    // placeholder and nothing read rules): the Smart tab now lists saved
-    // rules and the protection sync reads them. The M1 rule has the
+    // The dedicated Rules screen lists saved rules. The M1 rule has the
     // migrated Standard action, so it is shown as adding no protection and
     // never as active.
     expect(find.text('All protected apps, always'), findsOneWidget);

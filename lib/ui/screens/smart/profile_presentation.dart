@@ -74,10 +74,9 @@ ProfileNativeStatus profileNativeStatus({
 /// Copy for the profile UI.
 abstract final class ProfileText {
   static const String heading = 'Security profile';
-  static const String manageTitle = 'Security profiles';
+  static const String manageTitle = 'Security Profiles';
   static const String intro =
-      'A profile adds extra protection on top of your saved app levels and '
-      'Smart Rules. It never removes protection.';
+      'Profiles add protection to apps that are already protected.';
   static const String change = 'Change profile';
 
   /// Phase 11 / M3: delete refused while a Smart Rule references the profile.
@@ -86,11 +85,9 @@ abstract final class ProfileText {
       'Nothing was changed.';
 
   /// Phase 11 / M3: editing a profile that scheduled rules apply.
-  static String usedByRules(int count) => count == 1
-      ? 'Used by 1 Smart Rule. Changes apply whenever that rule applies; '
-          'lowering protection needs your PIN or pattern.'
-      : 'Used by $count Smart Rules. Changes apply whenever those rules '
-          'apply; lowering protection needs your PIN or pattern.';
+  static String usedByRules(int count) =>
+      'Used by $count scheduled ${count == 1 ? 'rule' : 'rules'}. '
+      'Edits apply when they run; lowering needs your PIN or pattern.';
   static const String create = 'New profile';
   static const String loading = 'Loading profiles';
   static const String retry = 'Retry';
@@ -114,13 +111,12 @@ abstract final class ProfileText {
       'You have the maximum of ${SecurityProfileSet.maxCustomProfiles} '
       'custom profiles.';
   static const String noProtectedApps =
-      'Protect apps first. A profile can only add protection to apps that '
-      'are already protected.';
+      'Protect apps first to add profile settings.';
 
   // Editor.
   static const String editorNewTitle = 'New profile';
   static const String editorEditTitle = 'Edit profile';
-  static const String nameLabel = 'Name';
+  static const String nameLabel = 'Profile name';
   static const String allLabel = 'All protected apps';
   static const String appsLabel = 'Extra protection per app';
   static const String noExtra = 'No extra';
@@ -137,8 +133,7 @@ abstract final class ProfileText {
   static const String deleteBody = 'This profile will be removed.';
   static const String cancel = 'Cancel';
   static const String suggestionNote =
-      'Tip: you may also want to protect Settings, Play Store or payment '
-      'apps. Profiles never add apps to protection for you.';
+      'Profiles only add protection; they never add apps to the lock list.';
 
   static String levelName(AppSecurityLevel? level) => switch (level) {
         AppSecurityLevel.critical => 'Critical',

@@ -18,7 +18,7 @@ import 'smart_rule_editor_screen.dart';
 import 'smart_rule_presentation.dart';
 import 'smart_wide_button.dart';
 
-/// Smart tab (Phase 10 / M2, PRD 10G–10I): the Smart Rules list.
+/// Smart Rules sub-screen (Phase 10 / M2, PRD 10G–10I).
 ///
 /// Shows each saved rule (enabled state, apps, days, time, requested
 /// level) with loading, empty, error, corrupt and newer-version states,
@@ -42,9 +42,14 @@ class SmartScreen extends StatefulWidget {
     this.isActive = true,
     this.pickTime,
     this.clock,
+    this.showHeading = true,
   });
 
-  /// The tab's description line (shown under the heading).
+  static const String routeName = '/smart/rules';
+
+  final bool showHeading;
+
+  /// Retained for callers that need a concise summary; not shown on this screen.
   static const String description = SmartRuleText.intro;
 
   /// Whether the Smart tab is visible (rules load on activation).
@@ -221,31 +226,26 @@ class _SmartScreenState extends State<SmartScreen> {
       key: const Key('smart_rules_list'),
       padding: DsInsets.screen,
       children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(
-            SmartRuleText.heading,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+        if (widget.showHeading) ...<Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              SmartRuleText.heading,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
-        ),
-        const SizedBox(height: DsSpacing.xs),
-        Text(
-          SmartScreen.description,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: context.dsColors.textSecondary,
-              ),
-        ),
-        const SizedBox(height: DsSpacing.lg),
+          const SizedBox(height: DsSpacing.sm),
+        ],
         if (AppScope.read(context) != null &&
             (_profiles != null || _profileError != null)) ...<Widget>[
           _profileCard(context),
-          const SizedBox(height: DsSpacing.lg),
+          const SizedBox(height: DsSpacing.sm),
         ],
         if (_held) ...<Widget>[
           _heldNotice(context),
-          const SizedBox(height: DsSpacing.lg)
+          const SizedBox(height: DsSpacing.sm)
         ],
         SmartWideButton(
           key: const Key('smart_create'),
@@ -253,7 +253,7 @@ class _SmartScreenState extends State<SmartScreen> {
           icon: Icons.add,
           onPressed: canCreate ? () => _openEditor() : null,
         ),
-        const SizedBox(height: DsSpacing.lg),
+        const SizedBox(height: DsSpacing.sm),
         ..._body(context),
       ],
     );
@@ -269,7 +269,7 @@ class _SmartScreenState extends State<SmartScreen> {
     if (rules == null && _loading) {
       return <Widget>[
         const Padding(
-          padding: EdgeInsets.all(DsSpacing.xl),
+          padding: EdgeInsets.all(DsSpacing.md),
           child: Center(
             child: CircularProgressIndicator(
               semanticsLabel: SmartRuleText.loading,
@@ -314,15 +314,29 @@ class _SmartScreenState extends State<SmartScreen> {
       return <Widget>[
         DsCard(
           key: const Key('smart_rules_empty'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: DsInsets.cardCompact,
+          child: Row(
             children: <Widget>[
-              Text(
-                SmartRuleText.emptyTitle,
-                style: Theme.of(context).textTheme.titleMedium,
+              const DsIconBadge(
+                icon: Icons.bolt_rounded,
+                tone: DsIconTone.amber,
+                size: 40,
+                iconSize: 21,
               ),
-              const SizedBox(height: DsSpacing.xs),
-              const Text(SmartRuleText.emptyBody),
+              const SizedBox(width: DsSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      SmartRuleText.emptyTitle,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: DsSpacing.xxs),
+                    const Text(SmartRuleText.emptyBody),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -332,7 +346,7 @@ class _SmartScreenState extends State<SmartScreen> {
     return <Widget>[
       for (final SmartRule rule in rules) ...<Widget>[
         _ruleCard(context, rule),
-        const SizedBox(height: DsSpacing.md),
+        const SizedBox(height: DsSpacing.sm),
       ],
       if (container != null)
         SmartRuleDetails(
@@ -378,10 +392,9 @@ class _SmartScreenState extends State<SmartScreen> {
   /// Phase 11 / M2: the active profile and what native confirmed.
   Widget _profileCard(BuildContext context) {
     final SecurityProfileSet? set = _profiles;
-    final TextStyle? secondary =
-        Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.dsColors.textSecondary,
-            );
+    final TextStyle? secondary = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: context.dsColors.textSecondary,
+        );
     final String title;
     final String detail;
     if (set == null) {
@@ -399,9 +412,6 @@ class _SmartScreenState extends State<SmartScreen> {
         ),
       )}';
     }
-    // Phase 11 / M3: profiles activated right now by "Apply profile" rules
-    // (calculated from the saved rules; native applies them at the next
-    // foreground decision).
     final DateTime now = (widget.clock ?? DateTime.now)();
     final List<String> scheduled = <String>[
       if (set != null)
@@ -411,28 +421,47 @@ class _SmartScreenState extends State<SmartScreen> {
     ];
     return DsCard(
       key: const Key('smart_profile_card'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(
+        horizontal: DsSpacing.md,
+        vertical: DsSpacing.sm,
+      ),
+      child: Row(
         children: <Widget>[
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: DsSpacing.xxs),
-          Text(detail,
-              key: const Key('smart_profile_detail'), style: secondary),
-          if (scheduled.isNotEmpty) ...<Widget>[
-            const SizedBox(height: DsSpacing.xxs),
-            Text(
-              SmartRuleText.scheduledNow(scheduled),
-              key: const Key('smart_profile_scheduled'),
-              style: secondary,
+          const DsIconBadge(
+            icon: Icons.layers_rounded,
+            tone: DsIconTone.mint,
+            size: 40,
+            iconSize: 21,
+          ),
+          const SizedBox(width: DsSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  detail,
+                  key: const Key('smart_profile_detail'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: secondary,
+                ),
+                if (scheduled.isNotEmpty)
+                  Text(
+                    SmartRuleText.scheduledNow(scheduled),
+                    key: const Key('smart_profile_scheduled'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: secondary,
+                  ),
+              ],
             ),
-          ],
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              key: const Key('smart_profile_change'),
-              onPressed: _openProfiles,
-              child: const Text(ProfileText.change),
-            ),
+          ),
+          IconButton(
+            key: const Key('smart_profile_change'),
+            tooltip: ProfileText.change,
+            onPressed: _openProfiles,
+            icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),
@@ -457,8 +486,6 @@ class _SmartScreenState extends State<SmartScreen> {
       );
 
   Widget _ruleCard(BuildContext context, SmartRule rule) {
-    // Phase 11 / M3: a profile rule shows its profile (or that it is
-    // missing, which fails closed) instead of an app list.
     final SecurityProfileSet? set = _profiles;
     final String? profileName =
         rule.isProfileRule ? set?.byId(rule.profileId!)?.name : null;
@@ -473,62 +500,74 @@ class _SmartScreenState extends State<SmartScreen> {
             .map((String p) => _apps[p]?.label ?? p)
             .join(', ');
     final bool busy = _busy.contains(rule.id);
-    final TextStyle? secondary =
-        Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.dsColors.textSecondary,
-            );
+    final TextStyle? secondary = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: context.dsColors.textSecondary,
+        );
     return DsCard(
       key: Key('smart_rule_${rule.id}'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: DsSpacing.md,
+        vertical: DsSpacing.sm,
+      ),
       onTap: busy ? null : () => _openEditor(rule),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
+          DsIconBadge(
+            icon: rule.isProfileRule
+                ? Icons.layers_rounded
+                : Icons.bolt_rounded,
+            tone: rule.isProfileRule ? DsIconTone.lavender : DsIconTone.amber,
+            size: 40,
+            iconSize: 21,
+          ),
+          const SizedBox(width: DsSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  rule.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text(rule.name, style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: DsSpacing.xxs),
-                Text(apps, style: secondary),
+                Text(
+                  apps,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: secondary,
+                ),
                 Text(
                   '${SmartRuleText.days(rule.days)} · '
                   '${SmartRuleText.time(rule.time)}',
                   style: secondary,
                 ),
                 Text(
-                    rule.isProfileRule && set != null
-                        ? SmartRuleText.profileSummary(profileName)
-                        : SmartRuleText.actionSummary(rule.action),
-                    key: Key('smart_rule_summary_${rule.id}'),
-                    style: secondary),
-                const SizedBox(height: DsSpacing.xs),
-                Wrap(
-                  spacing: DsSpacing.xs,
-                  runSpacing: DsSpacing.xs,
-                  children: <Widget>[
-                    DsStatusPill(
-                      label: rule.enabled ? 'On' : 'Off',
-                      tone: rule.enabled ? DsTone.info : DsTone.neutral,
-                    ),
-                    if (missingProfile)
-                      DsStatusPill(
-                        key: Key('smart_rule_missing_${rule.id}'),
-                        label: 'Profile missing',
-                        tone: DsTone.warning,
-                      ),
-                  ],
+                  rule.isProfileRule && set != null
+                      ? SmartRuleText.profileSummary(profileName)
+                      : SmartRuleText.actionSummary(rule.action),
+                  key: Key('smart_rule_summary_${rule.id}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: secondary,
                 ),
+                if (missingProfile)
+                  Padding(
+                    padding: const EdgeInsets.only(top: DsSpacing.xs),
+                    child: DsStatusPill(
+                      key: Key('smart_rule_missing_${rule.id}'),
+                      label: 'Profile missing',
+                      tone: DsTone.warning,
+                    ),
+                  ),
               ],
             ),
           ),
+          const SizedBox(width: DsSpacing.xs),
           Semantics(
             label: '${rule.enabled ? 'Turn off' : 'Turn on'} ${rule.name}',
             child: Switch(
               key: Key('smart_toggle_${rule.id}'),
               value: rule.enabled,
+              activeThumbColor: context.dsColors.primary,
+              visualDensity: VisualDensity.compact,
               onChanged: busy ? null : (bool v) => _toggle(rule, v),
             ),
           ),

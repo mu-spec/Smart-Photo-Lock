@@ -19,7 +19,6 @@ import 'package:smart_app_lock/ui/screens/pin/pin_setup_screen.dart';
 import 'package:smart_app_lock/ui/screens/security/security_screen.dart';
 import 'package:smart_app_lock/ui/screens/settings/settings_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
-import 'package:smart_app_lock/ui/screens/smart/smart_screen.dart';
 import 'package:smart_app_lock/ui/shell/main_shell.dart';
 import 'package:smart_app_lock/data/storage/impl/in_memory_local_database.dart';
 
@@ -77,7 +76,7 @@ void main() {
       expect(find.text(AppsScreen.title), findsOneWidget);
 
       await go(tester, 'nav_smart');
-      expect(find.text(SmartScreen.description), findsOneWidget);
+      expect(find.byKey(const Key('smart_home_screen')), findsOneWidget);
 
       await go(tester, 'nav_security');
       expect(find.text(SecurityScreen.description), findsOneWidget);

@@ -7,7 +7,6 @@ import 'package:smart_app_lock/ui/screens/home/home_screen.dart';
 import 'package:smart_app_lock/ui/screens/security/security_screen.dart';
 import 'package:smart_app_lock/ui/screens/settings/settings_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
-import 'package:smart_app_lock/ui/screens/smart/smart_screen.dart';
 
 /// The shell keeps the five primary destinations reachable and alive.
 void main() {
@@ -33,7 +32,12 @@ void main() {
     expect(find.text(AppsScreen.title), findsOneWidget);
 
     await openTab(tester, 'nav_smart');
-    expect(find.text(SmartScreen.description), findsOneWidget);
+    expect(find.byKey(const Key('smart_home_screen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('smart_home_rules')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('smart_rules_list')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await openTab(tester, 'nav_security');
     expect(find.text(SecurityScreen.description), findsOneWidget);
@@ -62,7 +66,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('quick_access_smart_rules')));
     await tester.tap(find.byKey(const Key('quick_access_smart_rules')));
     await tester.pumpAndSettle();
-    expect(find.text(SmartScreen.description), findsOneWidget);
+    expect(find.byKey(const Key('smart_home_screen')), findsOneWidget);
 
     await openTab(tester, 'nav_home');
     await tester.ensureVisible(find.byKey(const Key('quick_access_profiles')));

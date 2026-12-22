@@ -6,6 +6,7 @@ import '../../../app/app_scope.dart';
 import '../../../data/models/app_security_level.dart';
 import '../../../data/models/protected_app.dart';
 import '../../../design_system/design_system.dart';
+import '../../widgets/app_icon.dart';
 import '../../../profiles/security_profile.dart';
 import '../../../profiles/security_profile_policy.dart';
 import '../../../rules/smart_rule.dart';
@@ -454,23 +455,25 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
             padding: DsInsets.screen,
             children: <Widget>[
               _nameSection(context),
-              const SizedBox(height: DsSpacing.xl),
+              const SizedBox(height: DsSpacing.sm),
+              _safetyNote(context),
+              const SizedBox(height: DsSpacing.md),
               if (!_isProfile) ...<Widget>[
                 _appsSection(context),
-                const SizedBox(height: DsSpacing.xl),
+                const SizedBox(height: DsSpacing.md),
               ],
               _daysSection(context),
-              const SizedBox(height: DsSpacing.xl),
+              const SizedBox(height: DsSpacing.md),
               _timeSection(context),
-              const SizedBox(height: DsSpacing.xl),
+              const SizedBox(height: DsSpacing.md),
               _levelSection(context),
-              const SizedBox(height: DsSpacing.xl),
+              const SizedBox(height: DsSpacing.md),
               if (_isProfile) ...<Widget>[
                 _profileSection(context),
-                const SizedBox(height: DsSpacing.xl),
+                const SizedBox(height: DsSpacing.md),
               ],
               _reviewSection(context),
-              const SizedBox(height: DsSpacing.lg),
+              const SizedBox(height: DsSpacing.md),
               if (_message != null) ...<Widget>[
                 Semantics(
                   liveRegion: true,
@@ -480,7 +483,7 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
                     child: Text(_message!),
                   ),
                 ),
-                const SizedBox(height: DsSpacing.lg),
+                const SizedBox(height: DsSpacing.md),
               ],
               SmartWideButton(
                 key: const Key('smart_save'),
@@ -505,6 +508,39 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
       ),
     );
   }
+
+  Widget _safetyNote(BuildContext context) => Container(
+        key: const Key('smart_rule_safety_note'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.sm,
+          vertical: DsSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: context.dsColors.surfaceSubtle,
+          borderRadius: BorderRadius.circular(DsRadii.md),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.info_outline, size: 17, color: context.dsColors.primary),
+            const SizedBox(width: DsSpacing.xs),
+            Expanded(
+              child: Text(
+                'Rules only add protection; they never unlock apps or lower saved levels.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Color _actionColor(BuildContext context, SmartRuleAction action) =>
+      switch (action) {
+        SmartRuleAction.standard => context.dsColors.success,
+        SmartRuleAction.sensitive => context.dsColors.warning,
+        SmartRuleAction.critical => context.dsColors.danger,
+        SmartRuleAction.applyProfile => context.dsColors.primary,
+        SmartRuleAction.unlocked => context.dsColors.textSecondary,
+      };
 
   Widget _error(BuildContext context, String? text, String key) {
     if (!_submitted || text == null) return const SizedBox.shrink();
@@ -582,10 +618,6 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _title(SmartRuleText.appsTitle),
-        Text(
-          SmartRuleText.appsHelp,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
         ...rows,
         _error(context, _appsError, 'smart_apps_error'),
       ],
@@ -595,11 +627,20 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
   Widget _appTile(String pkg, String label, String subtitle) =>
       CheckboxListTile(
         key: Key('smart_app_$pkg'),
+        dense: true,
+        visualDensity: VisualDensity.compact,
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
+        secondary: AppScope.read(context) == null
+            ? null
+            : AppIcon(
+                packageName: pkg,
+                repository: AppScope.read(context)!.installedApps,
+                size: 36,
+              ),
         value: _targets.contains(pkg),
-        title: Text(label),
-        subtitle: Text(subtitle),
+        title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
         onChanged: _saving
             ? null
             : (bool? v) => setState(() {
@@ -650,6 +691,8 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
           _title(SmartRuleText.timeTitle),
           SwitchListTile(
             key: const Key('smart_all_day'),
+            dense: true,
+            visualDensity: VisualDensity.compact,
             contentPadding: EdgeInsets.zero,
             title: const Text(SmartRuleText.allDay),
             value: _allDay,
@@ -658,6 +701,8 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
           if (!_allDay) ...<Widget>[
             ListTile(
               key: const Key('smart_start'),
+              dense: true,
+              visualDensity: VisualDensity.compact,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule),
               title: const Text(SmartRuleText.startLabel),
@@ -667,6 +712,8 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
             ),
             ListTile(
               key: const Key('smart_end'),
+              dense: true,
+              visualDensity: VisualDensity.compact,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule_outlined),
               title: const Text(SmartRuleText.endLabel),
@@ -708,12 +755,17 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
           contentPadding: EdgeInsets.zero,
           enabled: available && !_saving,
           leading: Icon(
-            selected
-                ? Icons.radio_button_checked
-                : Icons.radio_button_unchecked,
+            Icons.shield_outlined,
+            color: _actionColor(context, action),
           ),
           title: Text(action.label),
           subtitle: Text(SmartRuleText.actionDescription(action)),
+          trailing: selected
+              ? Icon(Icons.check_circle, color: context.dsColors.primary)
+              : null,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          minVerticalPadding: DsSpacing.xs,
           onTap: available ? () => setState(() => _action = action) : null,
         ),
       ),
@@ -757,15 +809,21 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
           selected: selected,
           child: ListTile(
             key: Key('smart_profile_${p.id}'),
+            dense: true,
+            visualDensity: VisualDensity.compact,
             contentPadding: EdgeInsets.zero,
             enabled: !_saving,
             leading: Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
+              Icons.layers_outlined,
+              color: selected
+                  ? context.dsColors.primary
+                  : context.dsColors.textSecondary,
             ),
             title: Text(p.name),
             subtitle: Text(_profileExplanation(p)),
+            trailing: selected
+                ? Icon(Icons.check_circle, color: context.dsColors.primary)
+                : null,
             onTap: () => setState(() => _profileId = p.id),
           ),
         )));
@@ -777,7 +835,9 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
         _title(SmartRuleText.profileTitle),
         Text(
           SmartRuleText.profileAppsNote,
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.dsColors.textSecondary,
+              ),
         ),
         ...rows,
         if (_profileError != SmartRuleText.profileMissing)
@@ -896,9 +956,8 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: DsSpacing.sm),
                 child: Text(
-                  'Rules use your phone\'s local time. A rule that starts '
-                  'while an app is open applies the next time you open or '
-                  'return to it.',
+                  'Uses your phone\'s local time; changes apply the next '
+                  'time you open or return to an app.',
                   style: small,
                 ),
               ),

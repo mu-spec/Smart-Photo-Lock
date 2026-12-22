@@ -196,13 +196,6 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           key: const Key('profiles_list'),
           padding: DsInsets.screen,
           children: <Widget>[
-            Text(
-              ProfileText.intro,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.dsColors.textSecondary,
-                  ),
-            ),
-            const SizedBox(height: DsSpacing.lg),
             ..._body(context),
           ],
         ),
@@ -215,7 +208,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     if (set == null && _loading) {
       return const <Widget>[
         Padding(
-          padding: EdgeInsets.all(DsSpacing.xl),
+          padding: EdgeInsets.all(DsSpacing.md),
           child: Center(
             child: CircularProgressIndicator(
               semanticsLabel: ProfileText.loading,
@@ -276,10 +269,10 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-      const SizedBox(height: DsSpacing.lg),
+      const SizedBox(height: DsSpacing.sm),
       for (final SecurityProfile p in set.profiles) ...<Widget>[
         _tile(context, set, p, status),
-        const SizedBox(height: DsSpacing.md),
+        const SizedBox(height: DsSpacing.sm),
       ],
     ];
   }
@@ -291,10 +284,10 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     ProfileNativeStatus status,
   ) {
     final bool active = set.activeProfileId == p.id;
-    final TextStyle? secondary =
-        Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.dsColors.textSecondary,
-            );
+    final TextStyle? secondary = Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: context.dsColors.textSecondary,
+        );
+    final ProfileNativeStatus? activeStatus = active ? status : null;
     return Semantics(
       selected: active,
       button: !active,
@@ -302,42 +295,36 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       excludeSemantics: false,
       child: DsCard(
         key: Key('profile_tile_${p.id}'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.md,
+          vertical: DsSpacing.sm,
+        ),
         onTap: active || _busy ? null : () => _switchTo(p),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
+            DsIconBadge(
+              icon: _profileIcon(p),
+              tone: _profileTone(p),
+              size: 42,
+              iconSize: 22,
+            ),
+            const SizedBox(width: DsSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  // The outer Semantics label already announces the name
-                  // (and "Active"); don't make TalkBack read them twice.
-                  ExcludeSemantics(
-                    child: Text(
-                      p.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: DsSpacing.xxs),
-                  Text(ProfileText.explanation(p), style: secondary),
-                  Text(ProfileText.summary(p), style: secondary),
-                  if (rulesReferencing(_rules ?? const <SmartRule>[], p.id)
-                      case final List<SmartRule> used when used.isNotEmpty)
-                    Text(
-                      ProfileText.usedByRules(used.length),
-                      key: Key('profile_used_by_${p.id}'),
-                      style: secondary,
-                    ),
-                  const SizedBox(height: DsSpacing.xs),
-                  Wrap(
-                    spacing: DsSpacing.xs,
-                    runSpacing: DsSpacing.xs,
+                  Row(
                     children: <Widget>[
-                      DsStatusPill(
-                        label: p.isCustom
-                            ? ProfileText.custom
-                            : ProfileText.preset,
-                        tone: DsTone.neutral,
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
                       ),
                       if (active)
                         const ExcludeSemantics(
@@ -349,13 +336,38 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                         ),
                     ],
                   ),
-                  if (active)
-                    Padding(
-                      padding: const EdgeInsets.only(top: DsSpacing.xs),
-                      child: Text(
-                        ProfileText.nativeStatus(status),
-                        key: const Key('profile_native_status'),
-                        style: secondary,
+                  Text(
+                    ProfileText.summary(p),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: secondary,
+                  ),
+                  if (rulesReferencing(_rules ?? const <SmartRule>[], p.id)
+                      case final List<SmartRule> used when used.isNotEmpty)
+                    Text(
+                      ProfileText.usedByRules(used.length),
+                      key: Key('profile_used_by_${p.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: secondary,
+                    ),
+                  if (activeStatus != null)
+                    Text(
+                      ProfileText.nativeStatus(activeStatus),
+                      key: const Key('profile_native_status'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: switch (activeStatus) {
+                          ProfileNativeStatus.applied => context.dsColors.success,
+                          ProfileNativeStatus.held ||
+                          ProfileNativeStatus.unconfirmed =>
+                            context.dsColors.warning,
+                          ProfileNativeStatus.unavailable => context.dsColors.danger,
+                          ProfileNativeStatus.notChecked =>
+                            context.dsColors.textSecondary,
+                        },
+                        fontSize: Theme.of(context).textTheme.bodySmall?.fontSize,
                       ),
                     ),
                 ],
@@ -400,4 +412,22 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       ),
     );
   }
+
+  IconData _profileIcon(SecurityProfile profile) => switch (profile.kind) {
+        SecurityProfileKind.normal => Icons.shield_outlined,
+        SecurityProfileKind.home => Icons.home_outlined,
+        SecurityProfileKind.work => Icons.work_outline_rounded,
+        SecurityProfileKind.guest => Icons.person_outline_rounded,
+        SecurityProfileKind.kids => Icons.child_care_rounded,
+        null => Icons.layers_rounded,
+      };
+
+  DsIconTone _profileTone(SecurityProfile profile) => switch (profile.kind) {
+        SecurityProfileKind.normal => DsIconTone.mint,
+        SecurityProfileKind.home => DsIconTone.blue,
+        SecurityProfileKind.work => DsIconTone.mint,
+        SecurityProfileKind.guest => DsIconTone.amber,
+        SecurityProfileKind.kids => DsIconTone.lavender,
+        null => DsIconTone.lavender,
+      };
 }

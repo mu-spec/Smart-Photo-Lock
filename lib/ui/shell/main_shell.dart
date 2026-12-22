@@ -4,7 +4,7 @@ import '../screens/apps/apps_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/security/security_screen.dart';
 import '../screens/settings/settings_screen.dart';
-import '../screens/smart/smart_screen.dart';
+import '../screens/smart/smart_home_screen.dart';
 
 /// Main shell for the five primary destinations. Tabs remain alive in an
 /// IndexedStack so switching preserves their state and scroll positions.
@@ -29,7 +29,7 @@ class _MainShellState extends State<MainShell> {
   List<Widget> get _screens => <Widget>[
         HomeScreen(onNavigate: _selectTab, isActive: _selectedIndex == 0),
         AppsScreen(isActive: _selectedIndex == 1),
-        SmartScreen(isActive: _selectedIndex == 2),
+        SmartHomeScreen(isActive: _selectedIndex == 2),
         SecurityScreen(onNavigate: _selectTab, isActive: _selectedIndex == 3),
         const SettingsScreen(),
       ];
@@ -46,7 +46,7 @@ class _MainShellState extends State<MainShell> {
         ? 68
         : 56 + navLabelSize * 1.1;
     return Scaffold(
-      appBar: _selectedIndex == 0
+      appBar: _selectedIndex == 0 || _selectedIndex == 2
           ? null
           : AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(index: _selectedIndex, children: _screens),

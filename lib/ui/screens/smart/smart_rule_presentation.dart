@@ -9,14 +9,11 @@ import 'smart_rule_change.dart';
 abstract final class SmartRuleText {
   static const String heading = 'Smart Rules';
   static const String intro =
-      'Ask for a stricter security level for selected protected apps on the '
-      'days and times you choose. A rule never lowers an app\'s saved level '
-      'and never unlocks an app.';
-  static const String create = 'Create Smart Rule';
+      'Schedule extra protection for selected apps.';
+  static const String create = 'Create rule';
   static const String emptyTitle = 'No Smart Rules yet';
   static const String emptyBody =
-      'Create a rule to require Sensitive or Critical protection at set '
-      'times, for example for banking apps on weekdays.';
+      'Schedule extra protection for the apps and times you choose.';
   static const String loading = 'Loading Smart Rules';
   static const String loadFailed = 'Couldn\'t load your Smart Rules.';
   static const String corrupt =
@@ -40,14 +37,13 @@ abstract final class SmartRuleText {
       'settings apply. Try again.';
 
   // Editor.
-  static const String newTitle = 'New Smart Rule';
-  static const String editTitle = 'Edit Smart Rule';
+  static const String newTitle = 'New rule';
+  static const String editTitle = 'Edit rule';
   static const String nameLabel = 'Rule name';
   static const String appsTitle = 'Protected apps';
-  static const String appsHelp =
-      'Only apps you protect in Apps can be selected.';
+  static const String appsHelp = 'Only protected apps can be selected.';
   static const String noProtectedApps =
-      'No protected apps yet. Protect an app in Apps first.';
+      'Protect apps in Apps before creating a rule.';
   static const String appsLoadFailed = 'Couldn\'t load your protected apps.';
   static const String notProtectedNote = 'Not protected: no effect';
   static const String daysTitle = 'Days';
@@ -128,17 +124,11 @@ abstract final class SmartRuleText {
 
   /// Level option description in the editor.
   static String actionDescription(SmartRuleAction action) => switch (action) {
-        SmartRuleAction.standard =>
-          'Adds no protection. Apps keep their saved level.',
-        SmartRuleAction.sensitive =>
-          'At least Sensitive during this time. Critical apps stay Critical.',
-        SmartRuleAction.critical =>
-          'Critical during this time: PIN or pattern each time you return.',
-        SmartRuleAction.unlocked =>
-          'Not available. Smart Rules can\'t unlock apps or lower protection.',
-        SmartRuleAction.applyProfile =>
-          'Adds a profile\'s extra protection during this time. Your '
-              'selected profile stays as it is; nothing is ever lowered.',
+        SmartRuleAction.standard => 'No added protection; saved levels stay.',
+        SmartRuleAction.sensitive => 'At least Sensitive; Critical stays Critical.',
+        SmartRuleAction.critical => 'PIN or pattern every return.',
+        SmartRuleAction.unlocked => 'Unavailable · rules cannot lower protection.',
+        SmartRuleAction.applyProfile => 'Adds protection from the selected profile.',
       };
 
   /// Short level summary for the list.
@@ -161,8 +151,7 @@ abstract final class SmartRuleText {
   static const String profilesUnavailable =
       'Profiles could not be loaded. Try again.';
   static const String profileAppsNote =
-      'The profile decides which protected apps get extra protection. '
-      'Unprotected apps are never added.';
+      'Only protected apps can receive extra protection.';
   static const String profileNoEffect =
       'Normal adds no protection, so this rule has no effect.';
 
