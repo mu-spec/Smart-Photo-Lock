@@ -953,12 +953,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
             ),
             child: Row(
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    AppsScreen.title,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                ),
+                const Spacer(),
                 if (_state == _LoadState.ready) ...<Widget>[
                   TextButton(
                     key: const Key('apps_select_button'),

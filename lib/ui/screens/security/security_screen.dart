@@ -27,28 +27,10 @@ import 'notification_privacy_screen.dart';
 import 'security_center_section.dart';
 import 'security_timeline_screen.dart';
 
-/// Security tab — the authentication settings surface (Phase 2K).
-///
-/// Lets the user:
-///  * set up or **change the PIN** (verify current → set new),
-///  * set up or **change the pattern**,
-///  * enable/disable **biometric unlock** (2J, real capability checks),
-///  * configure the **randomized keypad** (2G),
-///  * configure **pattern visibility** (2K).
-///
-/// The remaining rows (intruder selfie, ...) stay static until their
-/// feature phases.
-///
-/// Phase 9 / M1: the tab opens with the [SecurityCenterSection] (Protection
-/// Health, protected-app counts, Critical apps). It replaces the earlier
-/// Phase 4 "Security status" banners, which classified health separately
-/// from the Phase 7 Protection Health engine; the tab now shows one status
-/// source only. The setup rows below (permissions, PIN, pattern) are
-/// unchanged.
-///
-/// Phase 9 / M2: the Security Center also shows the Security Score; after
-/// a re-lock grace change this screen bumps `settingsRevision` so the
-/// score re-reads that setting.
+/// Security destination with a compact category landing and focused
+/// authentication, permissions, re-lock, intruder, notification and activity
+/// surfaces. Existing capability setup routes and owner-verification gates
+/// remain the source of truth for each action.
 class SecurityScreen extends StatefulWidget {
   const SecurityScreen({super.key, this.isActive = true, this.onNavigate});
 
@@ -140,12 +122,14 @@ class SecurityScreen extends StatefulWidget {
 
 class _SecurityScreenState extends State<SecurityScreen>
     with WidgetsBindingObserver {
+  _SecurityCategory? _selectedCategory;
   StreamSubscription<CapabilityChange>? _capabilitySubscription;
 
   /// Cached settings (null while loading).
   bool? _randomized;
   bool? _patternVisible;
   bool _hasPin = false;
+  bool _statusLoaded = false;
   // F-KEY-1 G-7: the last credential-state read failed.
   bool _credentialUnavailable = false;
   bool _hasPattern = false;
@@ -155,6 +139,7 @@ class _SecurityScreenState extends State<SecurityScreen>
   bool _intruderPhoto = false;
   bool _intruderAlarm = false;
   bool _intruderWritable = false;
+  bool _intruderLoaded = false;
   bool _intruderBusy = false;
 
   /// H-3 F4: true while a biometric enable/disable is in progress, so a
@@ -185,12 +170,6 @@ class _SecurityScreenState extends State<SecurityScreen>
   /// Phase 9 / M2: bumped after each grace change so the Security Center
   /// re-reads the score's settings input.
   int _settingsRevision = 0;
-
-  /// Phase 9 / M3: a recommendation can bring an existing control into
-  /// view (Authentication or Re-lock). Scrolling only; nothing changes.
-  final ScrollController _scroll = ScrollController();
-  final GlobalKey _authenticationKey = GlobalKey();
-  final GlobalKey _relockKey = GlobalKey();
 
   /// The grace options offered by the Re-lock section.
   static const List<(String, Duration)> graceOptions = <(String, Duration)>[
@@ -243,7 +222,6 @@ class _SecurityScreenState extends State<SecurityScreen>
   void dispose() {
     _capabilitySubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -280,8 +258,11 @@ class _SecurityScreenState extends State<SecurityScreen>
     }
     // F-KEY-1 G-7: an unreadable credential state is shown as such (never
     // as "no PIN / no pattern").
-    if (_credentialUnavailable != statusResult.isFailure) {
-      setState(() => _credentialUnavailable = statusResult.isFailure);
+    if (_credentialUnavailable != statusResult.isFailure || !_statusLoaded) {
+      setState(() {
+        _credentialUnavailable = statusResult.isFailure;
+        _statusLoaded = true;
+      });
     }
     final CredentialState? state = statusResult.valueOrNull;
     if (state == null) {
@@ -480,12 +461,14 @@ class _SecurityScreenState extends State<SecurityScreen>
     try {
       read = await container.intruderDefenseSettings.read();
     } catch (_) {
+      if (mounted) setState(() => _intruderLoaded = true);
       return;
     }
     if (!mounted) {
       return;
     }
     setState(() {
+      _intruderLoaded = true;
       _intruderPhoto = read.settings.evidenceEnabled;
       _intruderAlarm = read.settings.alarmEnabled;
       _intruderWritable = read.writable;
@@ -701,28 +684,16 @@ class _SecurityScreenState extends State<SecurityScreen>
     }
   }
 
-  // -- Phase 9 / M3: show an existing control ---------------------------------
+  // -- Open an existing control from a recommendation -----------------------
 
-  /// Scrolls the (lazy) list until the target section is built, then
-  /// brings it to the top. Bounded; no animation; changes nothing.
+  /// Opens the focused category without changing the recommended setting.
   Future<void> _showSetting(SecurityCenterTarget target) async {
-    final GlobalKey key = switch (target) {
-      SecurityCenterTarget.authentication => _authenticationKey,
-      SecurityCenterTarget.relock => _relockKey,
-    };
-    for (int i = 0; i < 20 && key.currentContext == null; i++) {
-      if (!mounted || !_scroll.hasClients) return;
-      final ScrollPosition position = _scroll.position;
-      if (position.pixels >= position.maxScrollExtent) break;
-      _scroll.jumpTo(
-        (position.pixels + position.viewportDimension * 0.8)
-            .clamp(0.0, position.maxScrollExtent),
-      );
-      await WidgetsBinding.instance.endOfFrame;
-    }
-    final BuildContext? section = key.currentContext;
-    if (!mounted || section == null || !section.mounted) return;
-    await Scrollable.ensureVisible(section);
+    if (!mounted) return;
+    setState(() {
+      _selectedCategory = target == SecurityCenterTarget.authentication
+          ? _SecurityCategory.authentication
+          : _SecurityCategory.relock;
+    });
   }
 
   // -- re-lock grace (Phase 5L) ---------------------------------------------
@@ -873,24 +844,323 @@ class _SecurityScreenState extends State<SecurityScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (_selectedCategory != null) {
+      return _buildCategoryPage(_selectedCategory!);
+    }
+    return _buildLanding();
+  }
+
+  Widget _buildLanding() {
     final ThemeData theme = Theme.of(context);
     final DsPalette palette = context.dsColors;
+    final List<(_SecurityCategory, String, String, IconData, String)> items = [
+      (
+        _SecurityCategory.authentication,
+        'Authentication',
+        'PIN, pattern and biometric unlock',
+        Icons.lock_outline,
+        !_statusLoaded
+            ? 'Checking'
+            : (_hasPin || _hasPattern ? 'Configured' : 'Set up'),
+      ),
+      (
+        _SecurityCategory.permissions,
+        'Protection & Permissions',
+        'App-lock detection and required access',
+        Icons.admin_panel_settings_outlined,
+        !_statusLoaded
+            ? 'Checking'
+            : (_hasRevokedCapability ? 'Action needed' : 'Review status'),
+      ),
+      (
+        _SecurityCategory.relock,
+        'Re-lock Settings',
+        'Choose when protected apps lock again',
+        Icons.timer_outlined,
+        _graceSeconds == null ? 'Loading' : graceOptions[_graceIndex].$1,
+      ),
+      (
+        _SecurityCategory.intruder,
+        'Intruder Protection',
+        'Wrong-attempt response and stored evidence',
+        Icons.shield_outlined,
+        !_intruderLoaded
+            ? 'Loading'
+            : (_intruderWritable
+                ? (_intruderPhoto || _intruderAlarm ? 'Enabled' : 'Off')
+                : 'Unavailable'),
+      ),
+      (
+        _SecurityCategory.notifications,
+        'Notification Privacy',
+        'Control protected-app notification details',
+        Icons.notifications_off_outlined,
+        'Manage',
+      ),
+      (
+        _SecurityCategory.activity,
+        'Security Activity',
+        'Protection status, recommendations and events',
+        Icons.timeline_outlined,
+        'View activity',
+      ),
+    ];
     return SafeArea(
       child: ListView(
-        controller: _scroll,
         padding: DsInsets.screen,
         children: <Widget>[
           Text(
-            SecurityScreen.description,
+            'Security controls',
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.textSecondary,
             ),
           ),
-          const SizedBox(height: DsSpacing.lg),
+          const SizedBox(height: DsSpacing.md),
           if (_credentialUnavailable) ...<Widget>[
             const SecureStorageUnavailableBanner(),
-            const SizedBox(height: DsSpacing.lg),
+            const SizedBox(height: DsSpacing.sm),
           ],
+          for (final item in items) ...<Widget>[
+            _SecurityCategoryCard(
+              title: item.$2,
+              subtitle: item.$3,
+              icon: item.$4,
+              status: item.$5,
+              onTap: () => _openCategory(item.$1),
+            ),
+            const SizedBox(height: DsSpacing.sm),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openCategory(_SecurityCategory category) {
+    if (category == _SecurityCategory.notifications) {
+      unawaited(_openNotificationPrivacy());
+      return;
+    }
+    setState(() => _selectedCategory = category);
+  }
+
+  Widget _buildCategoryPage(_SecurityCategory category) {
+    final ThemeData theme = Theme.of(context);
+    final DsPalette palette = context.dsColors;
+    final List<Widget> content = switch (category) {
+      _SecurityCategory.authentication => <Widget>[
+          if (_credentialUnavailable) const SecureStorageUnavailableBanner(),
+          _card(<Widget>[
+            SecurityStatusItem(
+              icon: Icons.lock_outline,
+              title: _hasPin
+                  ? SecurityScreen.changePinTitle
+                  : SecurityScreen.setPinTitle,
+              subtitle: 'Required to open protected apps',
+              level: _hasPin ? SecurityLevel.secured : SecurityLevel.notSet,
+              statusLabel: _hasPin ? 'Set' : null,
+              onTap: _onPinTap,
+            ),
+            const Divider(height: 1),
+            SecurityStatusItem(
+              icon: Icons.gesture,
+              title: _hasPattern
+                  ? SecurityScreen.changePatternTitle
+                  : SecurityScreen.setPatternTitle,
+              subtitle: 'Alternative to PIN — draw on a 3×3 grid',
+              level: _hasPattern
+                  ? SecurityLevel.secured
+                  : SecurityLevel.notSet,
+              statusLabel: _hasPattern ? 'Set' : null,
+              onTap: _onPatternTap,
+            ),
+            const Divider(height: 1),
+            _SwitchRow(
+              icon: Icons.visibility_outlined,
+              title: SecurityScreen.patternVisibilityTitle,
+              subtitle: SecurityScreen.patternVisibilitySubtitle,
+              value: _patternVisible ?? true,
+              onChanged:
+                  _patternVisible == null ? null : _setPatternVisible,
+            ),
+            const Divider(height: 1),
+            _SwitchRow(
+              icon: Icons.shuffle,
+              title: SecurityScreen.randomizedTitle,
+              subtitle: SecurityScreen.randomizedSubtitle,
+              value: _randomized ?? false,
+              onChanged: _randomized == null ? null : _setRandomized,
+            ),
+            const Divider(height: 1),
+            SecurityStatusItem(
+              icon: Icons.fingerprint,
+              title: 'Biometric unlock',
+              subtitle:
+                  'Fingerprint or face using Android BiometricPrompt',
+              level: _biometricEnrolled
+                  ? SecurityLevel.secured
+                  : SecurityLevel.notSet,
+              statusLabel: _biometricEnrolled ? 'Enabled' : null,
+              onTap: _onBiometricTap,
+            ),
+          ]),
+        ],
+      _SecurityCategory.permissions => <Widget>[
+          _card(<Widget>[
+            ListTile(
+              leading: const Icon(Icons.checklist_outlined),
+              title: const Text('Permission readiness'),
+              subtitle: const Text(
+                'Review enabled and required app-lock access',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _onPermissionSetupTap,
+            ),
+            const Divider(height: 1),
+            SecurityStatusItem(
+              icon: Icons.accessibility_new,
+              title: 'Accessibility service',
+              subtitle: 'Earliest event-driven native detection',
+              level: _accessibilityEnabled
+                  ? SecurityLevel.secured
+                  : SecurityLevel.atRisk,
+              statusLabel: _accessibilityEnabled ? 'Enabled' : 'Required',
+              onTap: _onAccessibilityTap,
+            ),
+            const Divider(height: 1),
+            SecurityStatusItem(
+              icon: Icons.layers_outlined,
+              title: 'Background lock shield',
+              subtitle: 'Blocks protected content during secure hand-off',
+              level: _overlayGranted
+                  ? SecurityLevel.secured
+                  : SecurityLevel.notSet,
+              statusLabel: _overlayGranted ? 'Enabled' : 'Required',
+              onTap: _onOverlayTap,
+            ),
+            const Divider(height: 1),
+            SecurityStatusItem(
+              icon: Icons.insights_outlined,
+              title: 'Usage access',
+              subtitle: 'Slower polling fallback for recovery',
+              level: _usageAccessGranted
+                  ? SecurityLevel.secured
+                  : SecurityLevel.notSet,
+              statusLabel: _usageAccessGranted ? 'Enabled' : 'Recommended',
+              onTap: _onUsageAccessTap,
+            ),
+          ]),
+          if (_hasRevokedCapability)
+            Padding(
+              padding: const EdgeInsets.only(top: DsSpacing.sm),
+              child: Text(
+                'A previously granted permission is now missing. Protection '
+                'may be affected until it is restored.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.warning,
+                ),
+              ),
+            ),
+        ],
+      _SecurityCategory.relock => <Widget>[
+          _card(<Widget>[
+            Text(
+              'Grace period',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: DsSpacing.xs),
+            Text(
+              'How soon a protected app re-locks after you leave it. The '
+              'screen turning off always re-locks immediately.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.textSecondary,
+              ),
+            ),
+            const SizedBox(height: DsSpacing.md),
+            DsSegmented<Duration>(
+              key: const Key('grace_selector'),
+              segments: <DsSegment<Duration>>[
+                for (final (String, Duration) option in graceOptions)
+                  DsSegment<Duration>(value: option.$2, label: option.$1),
+              ],
+              selected: graceOptions[_graceIndex].$2,
+              onSelected: _setGrace,
+            ),
+          ]),
+        ],
+      _SecurityCategory.intruder => <Widget>[
+          if (!_intruderLoaded)
+            const ListTile(
+              leading: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              title: Text('Loading intruder settings'),
+            )
+          else if (!_intruderWritable)
+            const ListTile(
+              leading: Icon(Icons.warning_amber_rounded),
+              title: Text('Intruder settings unavailable'),
+              subtitle: Text(SecurityScreen.intruderUnavailableMessage),
+            ),
+          _card(<Widget>[
+            _SwitchRow(
+              key: const ValueKey<String>('intruder_photo_switch'),
+              icon: Icons.photo_camera_outlined,
+              title: SecurityScreen.intruderPhotoTitle,
+              subtitle: SecurityScreen.intruderPhotoSubtitle,
+              value: _intruderPhoto,
+              onChanged: !_intruderWritable || _intruderBusy
+                  ? null
+                  : (bool value) =>
+                      _setIntruderOption(photo: true, value: value),
+            ),
+            const Divider(height: 1),
+            _SwitchRow(
+              key: const ValueKey<String>('intruder_alarm_switch'),
+              icon: Icons.campaign_outlined,
+              title: SecurityScreen.intruderAlarmTitle,
+              subtitle: SecurityScreen.intruderAlarmSubtitle,
+              value: _intruderAlarm,
+              onChanged: !_intruderWritable || _intruderBusy
+                  ? null
+                  : (bool value) =>
+                      _setIntruderOption(photo: false, value: value),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const ValueKey<String>('intruder_settings_row'),
+              leading: const Icon(Icons.tune),
+              title: const Text('Trigger threshold & photos'),
+              subtitle: const Text(SecurityScreen.intruderSettingsSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _intruderBusy ? null : _openIntruderSettings,
+            ),
+          ]),
+          const SizedBox(height: DsSpacing.xs),
+          Text(
+            'Photo capture requires owner verification, explicit consent and '
+            'camera permission. Photos are encrypted, stored on this device, '
+            'and retained for 30 days.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textSecondary,
+            ),
+          ),
+        ],
+      _SecurityCategory.notifications => <Widget>[
+          _card(<Widget>[
+            ListTile(
+              leading: const Icon(Icons.notifications_off_outlined),
+              title: const Text(NotificationPrivacyText.title),
+              subtitle: const Text(NotificationPrivacyText.rowSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openNotificationPrivacy,
+            ),
+          ]),
+        ],
+      _SecurityCategory.activity => <Widget>[
           SecurityCenterSection(
             isActive: widget.isActive,
             onNavigate: widget.onNavigate,
@@ -898,219 +1168,156 @@ class _SecurityScreenState extends State<SecurityScreen>
             onShowSetting: (SecurityCenterTarget target) =>
                 unawaited(_showSetting(target)),
           ),
-          const SizedBox(height: DsSpacing.xl),
-          DsSectionTitle('Authentication', key: _authenticationKey),
-          const SizedBox(height: DsSpacing.md),
-          DsCard(
-            padding: const EdgeInsets.symmetric(vertical: DsSpacing.xs),
-            child: Column(
-              children: <Widget>[
-                SecurityStatusItem(
-                  icon: Icons.lock_outline,
-                  title: _hasPin
-                      ? SecurityScreen.changePinTitle
-                      : SecurityScreen.setPinTitle,
-                  subtitle: 'Required to open protected apps',
-                  level: _hasPin ? SecurityLevel.secured : SecurityLevel.notSet,
-                  statusLabel: _hasPin ? 'Set' : null,
-                  onTap: _onPinTap,
-                ),
-                const Divider(),
-                SecurityStatusItem(
-                  icon: Icons.gesture,
-                  title: _hasPattern
-                      ? SecurityScreen.changePatternTitle
-                      : SecurityScreen.setPatternTitle,
-                  subtitle: 'Alternative to PIN — draw on a 3x3 grid',
-                  level: _hasPattern
-                      ? SecurityLevel.secured
-                      : SecurityLevel.notSet,
-                  statusLabel: _hasPattern ? 'Set' : null,
-                  onTap: _onPatternTap,
-                ),
-                const Divider(),
-                _SwitchRow(
-                  icon: Icons.visibility_outlined,
-                  title: SecurityScreen.patternVisibilityTitle,
-                  subtitle: SecurityScreen.patternVisibilitySubtitle,
-                  value: _patternVisible ?? true,
-                  onChanged:
-                      _patternVisible == null ? null : _setPatternVisible,
-                ),
-                const Divider(),
-                _SwitchRow(
-                  icon: Icons.shuffle,
-                  title: SecurityScreen.randomizedTitle,
-                  subtitle: SecurityScreen.randomizedSubtitle,
-                  value: _randomized ?? false,
-                  onChanged: _randomized == null ? null : _setRandomized,
-                ),
-                const Divider(),
-                SecurityStatusItem(
-                  icon: Icons.fingerprint,
-                  title: 'Biometric unlock',
-                  subtitle:
-                      'Fingerprint / face via the Android BiometricPrompt',
-                  level: _biometricEnrolled
-                      ? SecurityLevel.secured
-                      : SecurityLevel.notSet,
-                  statusLabel: _biometricEnrolled ? 'Enabled' : null,
-                  onTap: _onBiometricTap,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: DsSpacing.xl),
-          Row(
-            children: <Widget>[
-              DsDotBadge(show: _hasRevokedCapability),
-              const SizedBox(width: DsSpacing.xs),
-              Expanded(
-                child: DsSectionTitle(
-                  'App lock permissions',
-                  actionLabel: 'Set up',
-                  onAction: _onPermissionSetupTap,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: DsSpacing.md),
-          DsCard(
-            padding: const EdgeInsets.symmetric(vertical: DsSpacing.xs),
-            child: Column(
-              children: <Widget>[
-                SecurityStatusItem(
-                  icon: Icons.insights,
-                  title: 'Usage access',
-                  subtitle: 'Slower polling fallback for recovery',
-                  level: _usageAccessGranted
-                      ? SecurityLevel.secured
-                      : SecurityLevel.notSet,
-                  statusLabel: _usageAccessGranted ? 'Enabled' : 'Recommended',
-                  onTap: _onUsageAccessTap,
-                ),
-                const Divider(),
-                SecurityStatusItem(
-                  icon: Icons.accessibility_new,
-                  title: 'Accessibility service',
-                  subtitle: 'Earliest event-driven native detection',
-                  level: _accessibilityEnabled
-                      ? SecurityLevel.secured
-                      : SecurityLevel.atRisk,
-                  statusLabel: _accessibilityEnabled ? 'Enabled' : 'Required',
-                  onTap: _onAccessibilityTap,
-                ),
-                const Divider(),
-                SecurityStatusItem(
-                  icon: Icons.layers,
-                  title: 'Background lock shield',
-                  subtitle: 'Blocks protected content during secure hand-off',
-                  level: _overlayGranted
-                      ? SecurityLevel.secured
-                      : SecurityLevel.notSet,
-                  statusLabel: _overlayGranted ? 'Enabled' : 'Required',
-                  onTap: _onOverlayTap,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: DsSpacing.xl),
-          // Phase 5L: re-lock grace — how long after LEAVING a protected
-          // app it may be reopened without the PIN again.
-          DsSectionTitle('Re-lock', key: _relockKey),
           const SizedBox(height: DsSpacing.sm),
-          DsCard(
+          _card(<Widget>[
+            ListTile(
+              key: const ValueKey<String>('security_timeline_row'),
+              leading: const Icon(Icons.timeline_outlined),
+              title: const Text(SecurityTimelineText.rowTitle),
+              subtitle: const Text(SecurityTimelineText.rowSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openSecurityTimeline,
+            ),
+          ]),
+        ],
+    };
+    final String title = switch (category) {
+      _SecurityCategory.authentication => 'Authentication',
+      _SecurityCategory.permissions => 'Protection & Permissions',
+      _SecurityCategory.relock => 'Re-lock Settings',
+      _SecurityCategory.intruder => 'Intruder Protection',
+      _SecurityCategory.notifications => 'Notification Privacy',
+      _SecurityCategory.activity => 'Security Activity',
+    };
+    return SafeArea(
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DsSpacing.sm,
+              DsSpacing.xs,
+              DsSpacing.lg,
+              DsSpacing.xs,
+            ),
+            child: Row(
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Back to Security',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => setState(() => _selectedCategory = null),
+                ),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleLarge,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: DsInsets.screen,
+              children: content
+                  .map(
+                    (Widget child) => Padding(
+                      padding: const EdgeInsets.only(bottom: DsSpacing.md),
+                      child: child,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> children) => DsCard(
+        padding: const EdgeInsets.symmetric(vertical: DsSpacing.xs),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      );
+
+}
+
+
+enum _SecurityCategory {
+  authentication,
+  permissions,
+  relock,
+  intruder,
+  notifications,
+  activity,
+}
+
+class _SecurityCategoryCard extends StatelessWidget {
+  const _SecurityCategoryCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.status,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final DsPalette palette = context.dsColors;
+    final ThemeData theme = Theme.of(context);
+    return DsCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: DsSpacing.md,
+        vertical: DsSpacing.md,
+      ),
+      onTap: onTap,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: palette.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(DsRadii.md),
+            ),
+            child: Icon(icon, color: palette.primary),
+          ),
+          const SizedBox(width: DsSpacing.md),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Grace period',
+                  title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: DsSpacing.xs),
+                const SizedBox(height: 2),
                 Text(
-                  'How soon a protected app re-locks after you leave it. '
-                  'The screen turning off always re-locks immediately.',
+                  subtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: palette.textSecondary,
                   ),
                 ),
-                const SizedBox(height: DsSpacing.md),
-                DsSegmented<Duration>(
-                  key: const Key('grace_selector'),
-                  segments: <DsSegment<Duration>>[
-                    for (final (String, Duration) option in graceOptions)
-                      DsSegment<Duration>(
-                        value: option.$2,
-                        label: option.$1,
-                      ),
-                  ],
-                  selected: graceOptions[_graceIndex].$2,
-                  onSelected: _setGrace,
+                const SizedBox(height: 4),
+                Text(
+                  status,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: DsSpacing.xl),
-          const DsSectionTitle('Advanced protection'),
-          const SizedBox(height: DsSpacing.md),
-          DsCard(
-            padding: const EdgeInsets.symmetric(vertical: DsSpacing.xs),
-            child: Column(
-              children: <Widget>[
-                _SwitchRow(
-                  key: const ValueKey<String>('intruder_photo_switch'),
-                  icon: Icons.photo_camera_outlined,
-                  title: SecurityScreen.intruderPhotoTitle,
-                  subtitle: SecurityScreen.intruderPhotoSubtitle,
-                  value: _intruderPhoto,
-                  onChanged: !_intruderWritable || _intruderBusy
-                      ? null
-                      : (bool v) => _setIntruderOption(photo: true, value: v),
-                ),
-                const Divider(),
-                _SwitchRow(
-                  key: const ValueKey<String>('intruder_alarm_switch'),
-                  icon: Icons.campaign_outlined,
-                  title: SecurityScreen.intruderAlarmTitle,
-                  subtitle: SecurityScreen.intruderAlarmSubtitle,
-                  value: _intruderAlarm,
-                  onChanged: !_intruderWritable || _intruderBusy
-                      ? null
-                      : (bool v) => _setIntruderOption(photo: false, value: v),
-                ),
-                const Divider(),
-                ListTile(
-                  key: const ValueKey<String>('intruder_settings_row'),
-                  leading: const Icon(Icons.shield_outlined),
-                  title: const Text(SecurityScreen.intruderSettingsTitle),
-                  subtitle: const Text(SecurityScreen.intruderSettingsSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _intruderBusy ? null : _openIntruderSettings,
-                ),
-                const Divider(),
-                ListTile(
-                  key: const ValueKey<String>('security_timeline_row'),
-                  leading: const Icon(Icons.timeline_outlined),
-                  title: const Text(SecurityTimelineText.rowTitle),
-                  subtitle: const Text(SecurityTimelineText.rowSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _intruderBusy ? null : _openSecurityTimeline,
-                ),
-                const Divider(),
-                ListTile(
-                  key: const ValueKey<String>('notification_privacy_row'),
-                  leading: const Icon(Icons.notifications_off_outlined),
-                  title: const Text(NotificationPrivacyText.title),
-                  subtitle: const Text(NotificationPrivacyText.rowSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openNotificationPrivacy,
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(width: DsSpacing.xs),
+          Icon(Icons.chevron_right, color: palette.textSecondary),
         ],
       ),
     );
