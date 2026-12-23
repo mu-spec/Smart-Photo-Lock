@@ -5,6 +5,7 @@ import '../ds_palette.dart';
 import '../ds_radii.dart';
 import '../ds_spacing.dart';
 import '../ds_tone.dart';
+import '../widgets/ds_icon_badge.dart';
 import 'security_level.dart';
 import 'security_status_pill.dart';
 
@@ -20,6 +21,7 @@ class SecurityStatusItem extends StatelessWidget {
     this.subtitle,
     this.statusLabel,
     this.onTap,
+    this.iconTone,
   });
 
   final IconData icon;
@@ -33,17 +35,17 @@ class SecurityStatusItem extends StatelessWidget {
   /// Optional tap action (e.g. opening the unlock screen from a status row).
   final VoidCallback? onTap;
 
+  /// Optional pastel icon treatment for feature-grouped settings. When null,
+  /// the existing level-tinted treatment is retained.
+  final DsIconTone? iconTone;
+
   @override
   Widget build(BuildContext context) {
     final DsPalette palette = context.dsColors;
     final ThemeData theme = Theme.of(context);
     final Color toneColor = level.tone.colorOf(palette);
-
-    final Widget content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: DsSpacing.lg, vertical: DsSpacing.sm + 2),
-      child: Row(
-        children: <Widget>[
-          Container(
+    final Widget iconBadge = iconTone == null
+        ? Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
@@ -51,7 +53,14 @@ class SecurityStatusItem extends StatelessWidget {
               borderRadius: BorderRadius.circular(DsRadii.md),
             ),
             child: Icon(icon, size: 20, color: toneColor),
-          ),
+          )
+        : DsIconBadge(icon: icon, tone: iconTone!, size: 40, iconSize: 20);
+
+    final Widget content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: DsSpacing.lg, vertical: DsSpacing.sm + 2),
+      child: Row(
+        children: <Widget>[
+          iconBadge,
           const SizedBox(width: DsSpacing.md),
           Expanded(
             child: Column(

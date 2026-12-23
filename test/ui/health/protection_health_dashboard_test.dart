@@ -420,24 +420,25 @@ void main() {
         await tester.tap(find.byKey(Key(tab)));
         await tester.pumpAndSettle();
       }
-      // Security's compact landing does not read the detailed health report;
-      // opening Security Activity is the explicit refresh point. Home still
-      // never probes while hidden, and no other tab or shell rebuild probes.
-      expect(fx.watcher.getHealthCalls, probes,
-          reason: 'landing and other tabs do not read health');
+      // The compact Security landing reads the shared health report once
+      // when it becomes visible. Hidden tabs and shell rebuilds do not probe.
+      expect(fx.watcher.getHealthCalls, probes + 1,
+          reason: 'Security landing checks status when selected');
 
       await tester.tap(find.byKey(const Key('nav_security')));
       await tester.pumpAndSettle();
+      expect(fx.watcher.getHealthCalls, probes + 2,
+          reason: 'returning to Security refreshes its status');
       await tester.tap(find.text('Security Activity').first);
       await tester.pumpAndSettle();
-      expect(fx.watcher.getHealthCalls, probes + 1,
-          reason: 'Security Activity checks health when opened');
+      expect(fx.watcher.getHealthCalls, probes + 3,
+          reason: 'Security Activity checks its detailed dashboard');
       await tester.tap(find.byKey(const Key('nav_home')));
       await tester.pumpAndSettle();
-      expect(fx.watcher.getHealthCalls, probes + 2);
+      expect(fx.watcher.getHealthCalls, probes + 4);
       await tester.tap(find.byKey(const Key('nav_home')));
       await tester.pumpAndSettle();
-      expect(fx.watcher.getHealthCalls, probes + 2);
+      expect(fx.watcher.getHealthCalls, probes + 4);
 
       expect(identical(stateOf(HomeScreen), home), isTrue);
       expect(identical(stateOf(AppsScreen), apps), isTrue);

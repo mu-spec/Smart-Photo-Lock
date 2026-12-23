@@ -302,16 +302,16 @@ void main() {
   // -------------------------------------------------------------------
   // Biometric row (Phase 2J)
   // -------------------------------------------------------------------
-  testWidgets('biometric row renders not-set by default',
+  testWidgets('biometric row renders as not set by default',
       (WidgetTester tester) async {
     await pumpWithScope(tester);
     expect(find.text('Biometric unlock'), findsOneWidget);
     expect(
       find.descendant(
         of: find.widgetWithText(SecurityStatusItem, 'Biometric unlock'),
-        matching: find.text('Enabled'),
+        matching: find.text('Set up'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
   });
 
@@ -446,17 +446,17 @@ void main() {
     expect(find.text('Usage access'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Usage access'),
+        of: find.byKey(const ValueKey<String>('permission_usage_card')),
         matching: find.text('Recommended'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Usage access'),
-        matching: find.text('Enabled'),
+        of: find.byKey(const ValueKey<String>('permission_usage_card')),
+        matching: find.text('Not enabled'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
   });
 
@@ -470,17 +470,17 @@ void main() {
     expect(find.text('Usage access'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Usage access'),
+        of: find.byKey(const ValueKey<String>('permission_usage_card')),
         matching: find.text('Enabled'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Usage access'),
+        of: find.byKey(const ValueKey<String>('permission_usage_card')),
         matching: find.text('Recommended'),
       ),
-      findsNothing,
+      findsOneWidget,
     );
   });
 
@@ -514,14 +514,14 @@ void main() {
     expect(find.text('Accessibility service'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Accessibility service'),
-        matching: find.text('Required'),
+        of: find.byKey(const ValueKey<String>('permission_accessibility_card')),
+        matching: find.text('Not enabled'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Accessibility service'),
+        of: find.byKey(const ValueKey<String>('permission_accessibility_card')),
         matching: find.text('Enabled'),
       ),
       findsNothing,
@@ -538,15 +538,15 @@ void main() {
     expect(find.text('Accessibility service'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Accessibility service'),
+        of: find.byKey(const ValueKey<String>('permission_accessibility_card')),
         matching: find.text('Enabled'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Accessibility service'),
-        matching: find.text('Needed'),
+        of: find.byKey(const ValueKey<String>('permission_accessibility_card')),
+        matching: find.text('Not enabled'),
       ),
       findsNothing,
     );
@@ -581,8 +581,8 @@ void main() {
     expect(find.text('Background lock shield'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Background lock shield'),
-        matching: find.text('Required'),
+        of: find.byKey(const ValueKey<String>('permission_overlay_card')),
+        matching: find.text('Not enabled'),
       ),
       findsOneWidget,
     );
@@ -597,7 +597,7 @@ void main() {
     expect(find.text('Background lock shield'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(SecurityStatusItem, 'Background lock shield'),
+        of: find.byKey(const ValueKey<String>('permission_overlay_card')),
         matching: find.text('Enabled'),
       ),
       findsOneWidget,
@@ -629,7 +629,7 @@ void main() {
     await pumpWithScope(tester, container: container);
     await openPermissions(tester);
 
-    final Finder setUp = find.text('Required access');
+    final Finder setUp = find.text('Permission readiness');
     await tester.ensureVisible(setUp);
     await tester.pumpAndSettle();
     await tester.tap(setUp);

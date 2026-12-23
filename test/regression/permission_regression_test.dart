@@ -103,16 +103,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Security tab → Required access action in its category.
+  /// Security tab → Permission readiness action in its category.
   Future<void> openPermissionSetup(WidgetTester tester) async {
     await openPermissions(tester);
-    await tester.tap(find.text('Required access'));
+    await tester.tap(find.text('Permission readiness'));
     await tester.pumpAndSettle();
   }
 
-  /// The Security-tab status row for [title] (a [SecurityStatusItem]).
-  Finder securityRow(String title) =>
-      find.widgetWithText(SecurityStatusItem, title);
+  /// A permission card on the Security tab.
+  Finder securityRow(String title) => find.byKey(Key(switch (title) {
+        'Usage access' => 'permission_usage_card',
+        'Accessibility service' => 'permission_accessibility_card',
+        'Background lock shield' => 'permission_overlay_card',
+        _ => throw ArgumentError.value(title, 'title'),
+      }));
 
   /// Asserts the status label ([label]) shown inside the row for [title].
   void expectSecurityLabel(WidgetTester tester, String title, String label) {
@@ -331,7 +335,7 @@ void main() {
 
       // Round-trip through the setup screen: the Security rows refresh
       // when the setup flow returns.
-      await tester.tap(find.text('Required access'));
+      await tester.tap(find.text('Permission readiness'));
       await tester.pumpAndSettle();
       expect(
         find.text(PermissionSetupScreen.coreReadyLabel),

@@ -22,8 +22,9 @@ import 'security_recommendations_card.dart';
 import 'security_score.dart';
 import 'security_score_card.dart';
 
-/// Phase 9 / M1 — Security Center (PRD 9A–9D), shown at the top of the
-/// Security tab.
+/// Phase 9 / M1 — Security Center (PRD 9A–9D), shown in Security Activity.
+/// A compact status-and-count card on the Security landing reuses its live
+/// health and protected-app data without duplicating the detailed dashboard.
 ///
 /// Read-only overview:
 ///  * **Protection Health (9D):** the ONE shared Phase 7 monitor through a
@@ -69,6 +70,8 @@ class SecurityCenterSection extends StatefulWidget {
     this.healthMonitor,
     this.settingsRevision = 0,
     this.onShowSetting,
+    this.compactOverview = false,
+    this.onOpenActivity,
   });
 
   /// Whether the Security tab is the visible tab.
@@ -90,6 +93,13 @@ class SecurityCenterSection extends StatefulWidget {
   /// Phase 9 / M3: asks the Security tab to scroll to one of its existing
   /// controls (nothing is changed).
   final ValueChanged<SecurityCenterTarget>? onShowSetting;
+
+  /// Renders only the live protection status and protected-app count for the
+  /// Security landing. The full dashboard remains on Security Activity.
+  final bool compactOverview;
+
+  /// Destination for the compact overview card.
+  final VoidCallback? onOpenActivity;
 
   static const String title = 'Security Center';
   static const String intro =
@@ -483,6 +493,16 @@ class _SecurityCenterSectionState extends State<SecurityCenterSection>
     super.build(context);
     final ProtectionHealthController? health = _health;
     final ProtectionHealthReport? report = health?.report;
+    if (widget.compactOverview) {
+      return _CompactSecurityOverviewCard(
+        report: report,
+        checking: health?.checking ?? false,
+        failed: health?.failed ?? false,
+        appsLoad: _appsLoad,
+        summary: _summary,
+        onTap: widget.onOpenActivity,
+      );
+    }
     final SecurityScoreAssessment score = _assessment(health);
     final RecommendationsAssessment recommendations =
         _recommendations(health);
@@ -588,6 +608,125 @@ class _SecurityCenterSectionState extends State<SecurityCenterSection>
 enum SecurityCenterTarget { authentication, relock }
 
 /// Phase 7 status banner, the same rules as Home's PROTECTION STATUS card.
+class _CompactSecurityOverviewCard extends StatelessWidget {
+  const _CompactSecurityOverviewCard({
+    required this.report,
+    required this.checking,
+    required this.failed,
+    required this.appsLoad,
+    required this.summary,
+    required this.onTap,
+  });
+
+  final ProtectionHealthReport? report;
+  final bool checking;
+  final bool failed;
+  final _AppsLoad appsLoad;
+  final ProtectedAppsSummary? summary;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final DsPalette palette = context.dsColors;
+    final ThemeData theme = Theme.of(context);
+    final HealthStatusView status = HealthPresentation.status(
+      report,
+      checking: checking,
+      failed: failed,
+    );
+    final String headline = switch (status.title) {
+      HealthPresentation.secureTitle => 'Ready',
+      HealthPresentation.attentionTitle => 'Needs attention',
+      HealthPresentation.offlineTitle => 'Protection offline',
+      HealthPresentation.checkingTitle => 'Checking protection…',
+      HealthPresentation.unavailableTitle => 'Status unavailable',
+      _ => status.title,
+    };
+    final String countLabel = switch (appsLoad) {
+      _AppsLoad.loading => 'Checking protected apps…',
+      _AppsLoad.failed => 'Protected app count unavailable',
+      _AppsLoad.loaded when summary == null =>
+        'Protected app count unavailable',
+      _AppsLoad.loaded when summary!.total == 0 => 'No apps protected yet',
+      _AppsLoad.loaded when summary!.total == 1 => '1 protected app',
+      _AppsLoad.loaded => '${summary!.total} protected apps',
+    };
+    final bool ready = status.level == SecurityLevel.secured;
+    final Color foreground = ready ? palette.onPrimary : palette.textPrimary;
+    final Color iconColor = ready
+        ? foreground
+        : status.level.tone.colorOf(palette);
+    return DsCard(
+      key: const Key('security_landing_status_card'),
+      padding: const EdgeInsets.all(DsSpacing.md),
+      color: ready ? palette.primary : palette.surfaceElevated,
+      showBorder: !ready,
+      onTap: onTap,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: foreground.withValues(alpha: ready ? 0.14 : 0.10),
+              borderRadius: BorderRadius.circular(DsRadii.lg),
+            ),
+            child: Icon(
+              status.level == SecurityLevel.secured
+                  ? Icons.verified_user_outlined
+                  : status.level == SecurityLevel.vulnerable
+                      ? Icons.gpp_bad_outlined
+                      : status.level == SecurityLevel.atRisk
+                          ? Icons.warning_amber_rounded
+                          : Icons.shield_outlined,
+              color: iconColor,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: DsSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Protection status',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: DsSpacing.xxs),
+                Text(
+                  headline,
+                  key: const Key('security_landing_status_label'),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: DsSpacing.xxs),
+                Text(
+                  countLabel,
+                  key: const Key('security_landing_app_count'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: ready
+                        ? foreground.withValues(alpha: 0.9)
+                        : palette.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onTap != null) ...<Widget>[
+            const SizedBox(width: DsSpacing.xs),
+            Icon(Icons.chevron_right, color: foreground),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _HealthCard extends StatelessWidget {
   const _HealthCard({
     required this.controller,
