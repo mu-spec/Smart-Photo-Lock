@@ -481,76 +481,107 @@ class _SecurityCenterSectionState extends State<SecurityCenterSection>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final ThemeData theme = Theme.of(context);
-    final DsPalette palette = context.dsColors;
     final ProtectionHealthController? health = _health;
     final ProtectionHealthReport? report = health?.report;
+    final SecurityScoreAssessment score = _assessment(health);
+    final RecommendationsAssessment recommendations =
+        _recommendations(health);
     return Column(
       key: const Key('security_center'),
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(
-            SecurityCenterSection.title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(height: DsSpacing.xs),
-        Text(
-          SecurityCenterSection.intro,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: palette.textSecondary,
-          ),
-        ),
-        const SizedBox(height: DsSpacing.lg),
         _HealthCard(
           controller: health,
           report: report,
           onOpenDetails: _openDetails,
+          onChooseApps: widget.onNavigate == null ? null : _openApps,
         ),
-        const SizedBox(height: DsSpacing.lg),
-        SecurityScoreCard(
-          assessment: _assessment(health),
-          onOpenDetails: (health?.available ?? false) ? _openDetails : null,
-          onCheckAgain: (health?.available ?? false)
-              ? () => unawaited(health!.refresh(afterChange: true))
-              : null,
-          onRetry: () => unawaited(_loadSummary()),
-          onManageApps: widget.onNavigate == null ? null : _openApps,
-        ),
-        const SizedBox(height: DsSpacing.lg),
+        const SizedBox(height: DsSpacing.sm),
         _AppsCard(
           load: _appsLoad,
           summary: _summary,
+          criticalStatus: _summary == null
+              ? CriticalProtectionStatus.unconfirmed
+              : CriticalProtectionStatus.of(_summary!.critical, report),
           onManageApps: widget.onNavigate == null ? null : _openApps,
           onRetry: () => unawaited(_loadSummary()),
         ),
-        if (_appsLoad == _AppsLoad.loaded && _summary != null) ...<Widget>[
-          const SizedBox(height: DsSpacing.lg),
-          _CriticalCard(
-            summary: _summary!,
-            status: CriticalProtectionStatus.of(_summary!.critical, report),
-            onManageApps: widget.onNavigate == null ? null : _openApps,
-            onOpenDetails: (health?.available ?? false) ? _openDetails : null,
+        const SizedBox(height: DsSpacing.sm),
+        DsCard(
+          padding: EdgeInsets.zero,
+          child: ExpansionTile(
+            key: const Key('security_center_score_details'),
+            title: const Text(SecurityScoreCard.heading),
+            subtitle: Text(_scoreSummary(score)),
+            childrenPadding: const EdgeInsets.fromLTRB(
+              DsSpacing.md,
+              0,
+              DsSpacing.md,
+              DsSpacing.md,
+            ),
+            children: <Widget>[
+              SecurityScoreCard(
+                assessment: score,
+                onOpenDetails:
+                    (health?.available ?? false) ? _openDetails : null,
+                onCheckAgain: (health?.available ?? false)
+                    ? () => unawaited(health!.refresh(afterChange: true))
+                    : null,
+                onRetry: () => unawaited(_loadSummary()),
+                onManageApps: widget.onNavigate == null ? null : _openApps,
+              ),
+            ],
           ),
-        ],
-        const SizedBox(height: DsSpacing.lg),
-        SecurityRecommendationsCard(
-          assessment: _recommendations(health),
-          onAction: _onRecommendation,
-          onDismiss: (SecurityCenterRecommendation r) =>
-              unawaited(_dismissRecommendation(r)),
-          onRetry: () => unawaited(_loadSummary()),
-          onCheckAgain: (health?.available ?? false)
-              ? () => unawaited(health!.refresh(afterChange: true))
-              : null,
+        ),
+        const SizedBox(height: DsSpacing.sm),
+        DsCard(
+          padding: EdgeInsets.zero,
+          child: ExpansionTile(
+            key: const Key('security_center_recommendation_details'),
+            title: const Text('Recommended improvements'),
+            subtitle: Text(_recommendationSummary(recommendations)),
+            childrenPadding: const EdgeInsets.fromLTRB(
+              DsSpacing.md,
+              0,
+              DsSpacing.md,
+              DsSpacing.md,
+            ),
+            children: <Widget>[
+              SecurityRecommendationsCard(
+                assessment: recommendations,
+                onAction: _onRecommendation,
+                onDismiss: (SecurityCenterRecommendation r) =>
+                    unawaited(_dismissRecommendation(r)),
+                onRetry: () => unawaited(_loadSummary()),
+                onCheckAgain: (health?.available ?? false)
+                    ? () => unawaited(health!.refresh(afterChange: true))
+                    : null,
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
+
+  String _scoreSummary(SecurityScoreAssessment a) => switch (a.status) {
+        SecurityScoreStatus.available => '${a.points} / 100',
+        SecurityScoreStatus.provisional => 'Provisional · ${a.points} / 100',
+        SecurityScoreStatus.assessing => 'Checking',
+        SecurityScoreStatus.unavailable => 'Unavailable',
+        SecurityScoreStatus.withheldOffline => 'Unavailable while offline',
+        SecurityScoreStatus.setupNeeded => 'Finish setup to assess',
+      };
+
+  String _recommendationSummary(RecommendationsAssessment a) => switch (a.status) {
+        RecommendationsStatus.assessing => 'Checking',
+        RecommendationsStatus.unavailable => 'Unavailable',
+        RecommendationsStatus.ready when a.items.isEmpty =>
+          a.allClear ? 'No suggested changes' : 'Nothing listed',
+        RecommendationsStatus.ready =>
+          '${a.items.length} ${a.items.length == 1 ? 'suggestion' : 'suggestions'}',
+      };
+
 }
 
 /// Phase 9 / M3: existing Security tab controls a recommendation can show.
@@ -562,11 +593,13 @@ class _HealthCard extends StatelessWidget {
     required this.controller,
     required this.report,
     required this.onOpenDetails,
+    required this.onChooseApps,
   });
 
   final ProtectionHealthController? controller;
   final ProtectionHealthReport? report;
   final VoidCallback onOpenDetails;
+  final VoidCallback? onChooseApps;
 
   @override
   Widget build(BuildContext context) {
@@ -576,96 +609,105 @@ class _HealthCard extends StatelessWidget {
     final bool checking = health?.checking ?? false;
     final HealthStatusView status = HealthPresentation.status(
       report,
-      checking: checking,
+      checking: health?.checking ?? false,
       failed: health?.failed ?? false,
     );
     final List<HealthIssue> problems = (report?.issues ?? const <HealthIssue>[])
-        .where((HealthIssue i) => i.severity != HealthIssueSeverity.advisory)
+        .where((HealthIssue issue) =>
+            issue.severity != HealthIssueSeverity.advisory)
         .toList();
     final bool available = health?.available ?? false;
-    final String? actionLabel = !available
-        ? null
-        : (report == null || report!.state == ProtectionHealthState.secure)
-            ? SecurityCenterSection.viewDetailsLabel
-            : SecurityCenterSection.fixProtectionLabel;
-    return Column(
-      key: const Key('security_center_health'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          SecurityCenterSection.healthHeading,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: palette.textSecondary,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.1,
-          ),
-        ),
-        const SizedBox(height: DsSpacing.sm),
-        Semantics(
-          container: true,
-          label: 'Protection health: ${status.title}',
-          child: SecurityStatusBanner(
-            key: const Key('sc_health_banner'),
-            level: status.level,
-            title: status.title,
-            message: status.message,
-            footer: problems.isEmpty
-                ? null
-                : Text(
-                    problems.length == 1
-                        ? HealthPresentation.issue(problems.first).title
-                        : '${HealthPresentation.issue(problems.first).title} '
-                            '(+${problems.length - 1} more)',
-                    key: const Key('sc_top_issue'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-          ),
-        ),
-        // Actions sit below the banner in a Wrap so that large text on a
-        // narrow screen wraps instead of overflowing.
-        if (available)
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: DsSpacing.sm,
+    final String detail = problems.isNotEmpty
+        ? HealthPresentation.issue(problems.first).title
+        : status.message;
+    return KeyedSubtree(
+      key: const Key('sc_health_banner'),
+      child: DsCard(
+        key: const Key('security_center_health'),
+        padding: DsInsets.cardCompact,
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
             children: <Widget>[
-              if (actionLabel != null)
-                TextButton(
-                  key: const Key('sc_health_action'),
-                  onPressed: onOpenDetails,
-                  child: Text(actionLabel),
-                ),
-              TextButton.icon(
-                key: const Key('sc_check_again'),
-                onPressed: checking
-                    ? null
-                    : () => unawaited(health!.refresh(afterChange: true)),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(
-                  checking
-                      ? SecurityCenterSection.checkingLabel
-                      : SecurityCenterSection.checkAgainLabel,
+              Expanded(
+                child: Text(
+                  status.title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: status.level.tone.colorOf(palette),
+                  ),
                 ),
               ),
+              if (available)
+                IconButton(
+                  key: const Key('sc_check_again'),
+                  tooltip: checking ? 'Checking' : 'Check again',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: checking
+                      ? null
+                      : () => unawaited(health!.refresh(afterChange: true)),
+                  icon: checking
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh, size: 19),
+                ),
             ],
           ),
-      ],
+          Text(
+            detail,
+            key: const Key('sc_top_issue'),
+            style: theme.textTheme.bodySmall,
+          ),
+          if (available &&
+              status.title == 'Not Active' &&
+              report?.signals.hasProtectedApps == false &&
+              report?.signals.credentialConfigured == true &&
+              onChooseApps != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                key: const Key('sc_health_choose_apps'),
+                onPressed: onChooseApps,
+                child: const Text('Choose apps'),
+              ),
+            )
+          else if (available && status.level != SecurityLevel.secured)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                key: const Key('sc_health_action'),
+                onPressed: onOpenDetails,
+                child: Text(
+                  status.level == SecurityLevel.vulnerable
+                      ? SecurityCenterSection.fixProtectionLabel
+                      : SecurityCenterSection.viewDetailsLabel,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
     );
   }
+
 }
 
-/// 9B: total and level distribution of the saved protected apps.
+/// Compact actual counts from the saved protected-app records.
 class _AppsCard extends StatelessWidget {
   const _AppsCard({
     required this.load,
     required this.summary,
+    required this.criticalStatus,
     required this.onManageApps,
     required this.onRetry,
   });
 
   final _AppsLoad load;
   final ProtectedAppsSummary? summary;
+  final CriticalProtectionStatus criticalStatus;
   final VoidCallback? onManageApps;
   final VoidCallback onRetry;
 
@@ -673,337 +715,196 @@ class _AppsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final DsPalette palette = context.dsColors;
-    final ProtectedAppsSummary? s = summary;
-    final List<Widget> body;
-    if (load == _AppsLoad.failed || (load == _AppsLoad.loaded && s == null)) {
-      body = <Widget>[
-        Text(
-          SecurityCenterSection.appsUnavailableTitle,
-          key: const Key('sc_apps_unavailable'),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: DsSpacing.xs),
-        Text(
-          SecurityCenterSection.appsUnavailableMessage,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: palette.textSecondary,
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            key: const Key('sc_retry_apps'),
-            onPressed: onRetry,
-            child: const Text(SecurityCenterSection.retryLabel),
-          ),
-        ),
-      ];
-    } else if (s == null) {
-      body = <Widget>[
-        Text(
-          SecurityCenterSection.loadingAppsLabel,
-          key: const Key('sc_apps_loading'),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: palette.textSecondary,
-          ),
-        ),
-      ];
-    } else if (s.isEmpty) {
-      body = <Widget>[
-        Text(
-          SecurityCenterSection.emptyTitle,
-          key: const Key('sc_apps_empty'),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: DsSpacing.xs),
-        Text(
-          SecurityCenterSection.emptyMessage,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: palette.textSecondary,
-          ),
-        ),
-        if (onManageApps != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              key: const Key('sc_choose_apps'),
-              onPressed: onManageApps,
-              child: const Text(SecurityCenterSection.chooseAppsLabel),
-            ),
-          ),
-      ];
-    } else {
-      body = <Widget>[
-        Text(
-          SecurityCenterSection.totalLabel(s.total),
-          key: const Key('sc_total'),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: DsSpacing.sm),
-        for (final AppSecurityLevel level in AppSecurityLevel.values)
-          _CountRow(
-            key: Key('sc_count_${level.storageId}'),
-            label: level.label,
-            count: s.countOf(level),
-          ),
-        if (s.heldStricter > 0) ...<Widget>[
-          const SizedBox(height: DsSpacing.xs),
-          Text(
-            SecurityCenterSection.heldStricterLabel(s.heldStricter),
-            key: const Key('sc_held_stricter'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: palette.textSecondary,
-            ),
-          ),
-        ],
-        if (onManageApps != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              key: const Key('sc_manage_apps'),
-              onPressed: onManageApps,
-              child: const Text(SecurityCenterSection.manageAppsLabel),
-            ),
-          ),
-      ];
-    }
-    return Semantics(
-      container: true,
-      child: DsCard(
-        key: const Key('security_center_apps'),
-        margin: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text(
-                SecurityCenterSection.appsHeading,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: palette.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(height: DsSpacing.sm),
-            ...body,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One "Level: count" row, read as a single phrase by screen readers.
-class _CountRow extends StatelessWidget {
-  const _CountRow({super.key, required this.label, required this.count});
-
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return MergeSemantics(
-      child: Semantics(
-        label: '$label: $count',
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: DsSpacing.xxs),
-          child: Row(
-            children: <Widget>[
-              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-              Text(
-                '$count',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 9C: the saved Critical assignment, separate from whether protection is
-/// working now.
-class _CriticalCard extends StatelessWidget {
-  const _CriticalCard({
-    required this.summary,
-    required this.status,
-    required this.onManageApps,
-    required this.onOpenDetails,
-  });
-
-  final ProtectedAppsSummary summary;
-  final CriticalProtectionStatus status;
-  final VoidCallback? onManageApps;
-  final VoidCallback? onOpenDetails;
-
-  DsTone get _tone => switch (status) {
-        CriticalProtectionStatus.checksPassed => DsTone.success,
-        CriticalProtectionStatus.attention => DsTone.warning,
-        CriticalProtectionStatus.offline => DsTone.danger,
-        CriticalProtectionStatus.unconfirmed ||
-        CriticalProtectionStatus.none =>
-          DsTone.neutral,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final DsPalette palette = context.dsColors;
-    final bool none = status == CriticalProtectionStatus.none;
-    final List<String> names = summary.criticalLabels;
-    final String? namesLine = names.isEmpty
+    final ProtectedAppsSummary? value = summary;
+    final bool failed = load == _AppsLoad.failed ||
+        (load == _AppsLoad.loaded && value == null);
+    final bool loading = value == null && !failed;
+    final Color criticalColor = switch (criticalStatus) {
+      CriticalProtectionStatus.checksPassed => palette.success,
+      CriticalProtectionStatus.attention => palette.warning,
+      CriticalProtectionStatus.offline => palette.danger,
+      CriticalProtectionStatus.unconfirmed => palette.textSecondary,
+      CriticalProtectionStatus.none => palette.textSecondary,
+    };
+    final String? criticalState = value == null || value.critical == 0
         ? null
-        : names.length <= 3
-            ? names.join(', ')
-            : '${names.take(3).join(', ')} +${names.length - 3} more';
-    final bool showFix = !none &&
-        status != CriticalProtectionStatus.checksPassed &&
-        onOpenDetails != null;
-    return Semantics(
-      container: true,
-      child: DsCard(
-        key: const Key('security_center_critical'),
-        margin: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Semantics(
-              header: true,
-              child: Text(
-                SecurityCenterSection.criticalHeading,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: palette.textSecondary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(height: DsSpacing.sm),
-            if (none)
-              Text(
-                SecurityCenterSection.criticalNoneMessage,
-                key: const Key('sc_critical_none'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: palette.textSecondary,
-                ),
-              )
-            else ...<Widget>[
-              Text(
-                SecurityCenterSection.assignedRowLabel,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: palette.textSecondary,
-                ),
-              ),
-              Text(
-                SecurityCenterSection.criticalAssignedLabel(summary.critical),
-                key: const Key('sc_critical_assigned'),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (namesLine != null)
-                Text(
-                  namesLine,
-                  key: const Key('sc_critical_names'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.textSecondary,
+        : switch (criticalStatus) {
+            CriticalProtectionStatus.checksPassed => 'Checks passed',
+            CriticalProtectionStatus.attention => 'Needs attention',
+            CriticalProtectionStatus.offline => 'Not working',
+            CriticalProtectionStatus.unconfirmed => 'Not confirmed',
+            CriticalProtectionStatus.none => null,
+          };
+    return DsCard(
+      key: const Key('security_center_apps'),
+      padding: DsInsets.cardCompact,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  SecurityCenterSection.appsHeading,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              const SizedBox(height: DsSpacing.md),
-              Wrap(
-                spacing: DsSpacing.sm,
-                runSpacing: DsSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  Text(
-                    SecurityCenterSection.enforcementRowLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: palette.textSecondary,
+              ),
+              if (failed)
+                IconButton(
+                  key: const Key('sc_retry_apps'),
+                  tooltip: SecurityCenterSection.retryLabel,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 19),
+                )
+              else if (onManageApps != null)
+                IconButton(
+                  key: const Key('sc_manage_apps'),
+                  tooltip: SecurityCenterSection.manageAppsLabel,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onManageApps,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+            ],
+          ),
+          if (failed)
+            Text(
+              SecurityCenterSection.appsUnavailableTitle,
+              key: const Key('sc_apps_unavailable'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.warning,
+              ),
+            )
+          else if (loading)
+            Text(
+              SecurityCenterSection.loadingAppsLabel,
+              key: const Key('sc_apps_loading'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.textSecondary,
+              ),
+            )
+          else ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _Metric(
+                    key: const Key('sc_total'),
+                    label: SecurityCenterSection.totalLabel(value!.total),
+                    value: '${value.total}',
+                  ),
+                ),
+                const SizedBox(width: DsSpacing.sm),
+                Expanded(
+                  child: KeyedSubtree(
+                    key: const Key('security_center_critical'),
+                    child: KeyedSubtree(
+                      key: const Key('sc_critical_count'),
+                      child: _Metric(
+                        key: const Key('sc_count_critical'),
+                        label: 'Critical apps',
+                        value: '${value.critical}',
+                        valueColor: criticalColor,
+                      ),
                     ),
                   ),
-                  _StatusTag(
-                    key: const Key('sc_critical_status'),
-                    label: SecurityCenterSection.criticalStatusLabel(status),
-                    tone: _tone,
+                ),
+              ],
+            ),
+            const SizedBox(height: DsSpacing.xs),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _Metric(
+                    key: const Key('sc_count_standard'),
+                    label: 'Standard',
+                    value: '${value.standard}',
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: DsSpacing.sm),
+                Expanded(
+                  child: _Metric(
+                    key: const Key('sc_count_sensitive'),
+                    label: 'Sensitive',
+                    value: '${value.sensitive}',
+                  ),
+                ),
+              ],
+            ),
+            if (value.critical > 0) ...<Widget>[
               const SizedBox(height: DsSpacing.xs),
               Text(
-                SecurityCenterSection.criticalStatusMessage(status),
-                key: const Key('sc_critical_message'),
+                SecurityCenterSection.criticalAssignedLabel(value.critical),
+                key: const Key('sc_critical_assigned'),
                 style: theme.textTheme.bodySmall,
               ),
-              const SizedBox(height: DsSpacing.sm),
               Text(
-                SecurityCenterSection.assignmentNote,
+                value.criticalLabels.join(', '),
+                key: const Key('sc_critical_names'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: palette.textSecondary,
                 ),
               ),
             ],
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: DsSpacing.sm,
-              children: <Widget>[
-                if (showFix)
-                  TextButton(
-                    key: const Key('sc_critical_fix'),
-                    onPressed: onOpenDetails,
-                    child: const Text(SecurityCenterSection.fixProtectionLabel),
-                  ),
-                if (onManageApps != null)
-                  TextButton(
-                    key: const Key('sc_critical_manage'),
-                    onPressed: onManageApps,
-                    child: const Text(SecurityCenterSection.manageAppsLabel),
-                  ),
-              ],
-            ),
+            if (criticalState != null) ...<Widget>[
+              const SizedBox(height: DsSpacing.xs),
+              Text(
+                criticalState,
+                key: const Key('sc_critical_status'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: criticalColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (value.heldStricter > 0) ...<Widget>[
+              const SizedBox(height: DsSpacing.xs),
+              Text(
+                SecurityCenterSection.heldStricterLabel(value.heldStricter),
+                key: const Key('sc_held_stricter'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.warning,
+                ),
+              ),
+            ],
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// A status tag in the design-system pill style whose text wraps under
-/// large text (the shared pill keeps a single line).
-class _StatusTag extends StatelessWidget {
-  const _StatusTag({super.key, required this.label, required this.tone});
+class _Metric extends StatelessWidget {
+  const _Metric({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
 
   final String label;
-  final DsTone tone;
+  final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = tone.colorOf(context.dsColors);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(DsRadii.pill),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+    final ThemeData theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(value, style: theme.textTheme.titleLarge?.copyWith(color: valueColor)),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: context.dsColors.textSecondary,
+          ),
         ),
-      ),
+      ],
     );
   }
 }

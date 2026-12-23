@@ -282,172 +282,257 @@ class _IntruderSettingsScreenState extends State<IntruderSettingsScreen>
                 '${(s.totalBytes / 1024).toStringAsFixed(0)} KB',
       };
 
+  Future<int?> _selectSetting({
+    required String title,
+    required int selected,
+    required List<int> values,
+    required String Function(int) label,
+    required String keyPrefix,
+  }) =>
+      showModalBottomSheet<int>(
+        context: context,
+        builder: (BuildContext context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DsSpacing.lg,
+                  DsSpacing.md,
+                  DsSpacing.lg,
+                  DsSpacing.xs,
+                ),
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              for (final int value in values)
+                RadioListTile<int>(
+                  key: Key('${keyPrefix}_$value'),
+                  value: value,
+                  groupValue: selected,
+                  title: Text(label(value)),
+                  onChanged: (int? next) => Navigator.of(context).pop(next),
+                ),
+            ],
+          ),
+        ),
+      );
+
+  Future<void> _chooseThreshold(int current) async {
+    final int? value = await _selectSetting(
+      title: IntruderSettingsText.thresholdTitle,
+      selected: current,
+      values: <int>[
+        for (int n = IntruderDefenseSettings.minThreshold;
+            n <= IntruderDefenseSettings.maxThreshold;
+            n++)
+          n,
+      ],
+      label: thresholdLabel,
+      keyPrefix: 'intruder_threshold',
+    );
+    if (value != null && mounted) await _setThreshold(value);
+  }
+
+  Future<void> _chooseHistoryRetention(int current) async {
+    final int? value = await _selectSetting(
+      title: IntruderSettingsText.historyRetentionTitle,
+      selected: current,
+      values: IntruderDefenseSettings.historyRetentionChoices,
+      label: IntruderSettingsText.historyRetentionLabel,
+      keyPrefix: 'history_retention',
+    );
+    if (value != null && mounted) await _setHistoryRetention(value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final IntruderSettingsRead? read = _settings;
     final EvidenceSummary? summary = _summary;
     final bool writable = read?.writable ?? false;
-    final IntruderDefenseSettings s =
+    final IntruderDefenseSettings settings =
         read?.settings ?? IntruderDefenseSettings.disabled;
     final bool canManage =
         !_busy && summary != null && summary.health == EvidenceIndexHealth.ok;
+    final ThemeData theme = Theme.of(context);
+    final DsPalette palette = context.dsColors;
     return Scaffold(
       appBar: AppBar(title: const Text(IntruderSettingsText.title)),
       body: read == null || summary == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(DsSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                DsSpacing.lg,
+                DsSpacing.xs,
+                DsSpacing.lg,
+                DsSpacing.lg,
+              ),
               children: <Widget>[
-                if (!writable) ...<Widget>[
-                  const Text(IntruderSettingsText.unavailable),
-                  const SizedBox(height: DsSpacing.md),
-                ],
+                if (!writable)
+                  DsCard(
+                    color: palette.warning.withValues(alpha: 0.08),
+                    child: const Text(IntruderSettingsText.unavailable),
+                  ),
                 DsCard(
+                  key: const Key('intruder_status_permission'),
+                  padding: DsInsets.cardCompact,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: DsIconBadge(
+                      icon: Icons.camera_alt_outlined,
+                      tone: _permission == CameraPermissionState.granted
+                          ? DsIconTone.mint
+                          : DsIconTone.amber,
+                    ),
+                    title: const Text('Camera permission'),
+                    subtitle: Text(_permissionText()),
+                    trailing: Icon(
+                      _permission == CameraPermissionState.granted
+                          ? Icons.check_circle_outline
+                          : Icons.info_outline,
+                      color: _permission == CameraPermissionState.granted
+                          ? palette.success
+                          : palette.warning,
+                    ),
+                  ),
+                ),
+                DsCard(
+                  padding: EdgeInsets.zero,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      _InfoRow(
-                        key: const Key('intruder_status_photo'),
-                        label: 'Intruder photo',
-                        value: s.evidenceEnabled ? 'On' : 'Off',
+                      ListTile(
+                        key: const Key('intruder_threshold_row'),
+                        leading: const Icon(Icons.password_outlined),
+                        title: const Text('Wrong-attempt threshold'),
+                        subtitle: Text(thresholdLabel(settings.threshold)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: writable && !_busy
+                            ? () => _chooseThreshold(settings.threshold)
+                            : null,
                       ),
-                      _InfoRow(
-                        key: const Key('intruder_status_alarm'),
-                        label: 'Intruder alarm',
-                        value: s.alarmEnabled ? 'On' : 'Off',
+                      const Divider(height: 1),
+                      ListTile(
+                        key: const Key('history_retention_row'),
+                        leading: const Icon(Icons.history_outlined),
+                        title: const Text('Security history retention'),
+                        subtitle: Text(IntruderSettingsText.historyRetentionLabel(
+                            settings.historyRetentionDays)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: writable && !_busy
+                            ? () => _chooseHistoryRetention(
+                                settings.historyRetentionDays,
+                              )
+                            : null,
                       ),
-                      _InfoRow(
-                        key: const Key('intruder_status_permission'),
-                        label: 'Camera permission',
-                        value: _permissionText(),
-                      ),
-                      const SizedBox(height: DsSpacing.sm),
-                      const Text(IntruderSettingsText.switchesHint),
+                      if (settings.retentionInvalid)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            DsSpacing.md,
+                            0,
+                            DsSpacing.md,
+                            DsSpacing.sm,
+                          ),
+                          child: Text(
+                            IntruderSettingsText.historyRetentionInvalid,
+                            key: Key('history_retention_invalid'),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                const SizedBox(height: DsSpacing.lg),
                 DsCard(
-                  child: Row(
-                    children: <Widget>[
-                      const Expanded(
-                        child: Text(IntruderSettingsText.thresholdTitle),
-                      ),
-                      DropdownButton<int>(
-                        key: const Key('intruder_threshold_dropdown'),
-                        value: s.threshold,
-                        onChanged: writable && !_busy ? _setThreshold : null,
-                        items: <DropdownMenuItem<int>>[
-                          for (int n = IntruderDefenseSettings.minThreshold;
-                              n <= IntruderDefenseSettings.maxThreshold;
-                              n++)
-                            DropdownMenuItem<int>(
-                              key: ValueKey<String>('intruder_threshold_$n'),
-                              value: n,
-                              child: Text(thresholdLabel(n)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: DsSpacing.lg),
-                DsCard(
+                  key: const Key('intruder_storage_card'),
+                  padding: DsInsets.cardCompact,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          const Expanded(
-                            child: Text(
-                                IntruderSettingsText.historyRetentionTitle),
+                          DsIconBadge(
+                            icon: Icons.photo_library_outlined,
+                            tone: DsIconTone.lavender,
                           ),
-                          DropdownButton<int>(
-                            key: const Key('history_retention_dropdown'),
-                            value: s.historyRetentionDays,
-                            onChanged: writable && !_busy
-                                ? _setHistoryRetention
-                                : null,
-                            items: <DropdownMenuItem<int>>[
-                              for (final int d in IntruderDefenseSettings
-                                  .historyRetentionChoices)
-                                DropdownMenuItem<int>(
-                                  key: ValueKey<String>('history_retention_$d'),
-                                  value: d,
-                                  child: Text(IntruderSettingsText
-                                      .historyRetentionLabel(d)),
-                                ),
-                            ],
+                          const SizedBox(width: DsSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              _storageText(summary),
+                              key: const Key('intruder_storage_summary'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      if (s.retentionInvalid) ...<Widget>[
-                        const SizedBox(height: DsSpacing.sm),
-                        const Text(
-                          IntruderSettingsText.historyRetentionInvalid,
-                          key: Key('history_retention_invalid'),
-                        ),
-                      ],
                       const SizedBox(height: DsSpacing.sm),
-                      const Text(IntruderSettingsText.historyRetentionNote),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: DsButton(
+                              key: const Key('intruder_view_evidence'),
+                              label: 'View photos',
+                              icon: Icons.photo_outlined,
+                              variant: DsButtonVariant.secondary,
+                              size: DsButtonSize.small,
+                              onPressed: canManage ? _viewEvidence : null,
+                            ),
+                          ),
+                          const SizedBox(width: DsSpacing.sm),
+                          IconButton(
+                            key: const Key('intruder_clear_all'),
+                            tooltip: 'Delete all photos',
+                            onPressed: canManage && summary.count > 0
+                                ? _clearAll
+                                : null,
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                      ExpansionTile(
+                        key: const Key('intruder_privacy_storage_details'),
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Privacy & storage details'),
+                        children: <Widget>[
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              IntruderSettingsText.retention,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: DsSpacing.sm),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              IntruderSettingsText.historyRetentionNote,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: DsSpacing.sm),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              IntruderSettingsText.safety,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: DsSpacing.lg),
-                DsCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        _storageText(summary),
-                        key: const Key('intruder_storage_summary'),
-                      ),
-                      const SizedBox(height: DsSpacing.sm),
-                      const Text(IntruderSettingsText.retention),
-                      const SizedBox(height: DsSpacing.md),
-                      DsButton(
-                        key: const Key('intruder_view_evidence'),
-                        label: 'View intruder photos',
-                        icon: Icons.photo_library_outlined,
-                        variant: DsButtonVariant.secondary,
-                        expand: true,
-                        onPressed: canManage ? _viewEvidence : null,
-                      ),
-                      const SizedBox(height: DsSpacing.sm),
-                      DsButton(
-                        key: const Key('intruder_clear_all'),
-                        label: 'Delete all intruder photos',
-                        icon: Icons.delete_sweep_outlined,
-                        variant: DsButtonVariant.danger,
-                        expand: true,
-                        onPressed:
-                            canManage && summary.count > 0 ? _clearAll : null,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: DsSpacing.lg),
-                const Text(IntruderSettingsText.safety),
               ],
             ),
     );
   }
-}
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({super.key, required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: DsSpacing.xs),
-        child: Row(
-          children: <Widget>[
-            Expanded(child: Text(label)),
-            Text(value),
-          ],
-        ),
-      );
 }

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_app_lock/app/app.dart';
 import 'package:smart_app_lock/ui/screens/apps/apps_screen.dart';
 import 'package:smart_app_lock/ui/screens/home/home_screen.dart';
-import 'package:smart_app_lock/ui/screens/security/security_screen.dart';
 import 'package:smart_app_lock/ui/screens/settings/settings_screen.dart';
 import 'package:smart_app_lock/ui/screens/smart/profiles_screen.dart';
 
@@ -40,7 +39,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await openTab(tester, 'nav_security');
-    expect(find.text(SecurityScreen.description), findsOneWidget);
+    expect(find.text('Security'), findsOneWidget);
+    expect(find.text('Authentication'), findsOneWidget);
 
     await openTab(tester, 'nav_settings');
     expect(find.text(SettingsScreen.description), findsOneWidget);
@@ -80,6 +80,7 @@ void main() {
         find.byKey(const Key('quick_access_security_center')));
     await tester.tap(find.byKey(const Key('quick_access_security_center')));
     await tester.pumpAndSettle();
-    expect(find.text(SecurityScreen.description), findsOneWidget);
+    expect(find.text('Security'), findsOneWidget);
+    expect(find.text('Security Activity'), findsOneWidget);
   });
 }

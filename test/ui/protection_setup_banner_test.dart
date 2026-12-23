@@ -71,7 +71,21 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Security Activity').first);
+    await tester.pumpAndSettle();
+    final Finder recommendations =
+        find.byKey(const Key('security_center_recommendation_details'));
+    await tester.ensureVisible(recommendations);
+    await tester.tap(recommendations);
+    await tester.pumpAndSettle();
     return container;
+  }
+
+  Future<void> openPermissions(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Back to Security'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Protection & Permissions').first);
+    await tester.pumpAndSettle();
   }
 
   Future<void> resumeFromSettings(WidgetTester tester) async {
@@ -155,6 +169,7 @@ void main() {
     expect(inHealth(setupMessage), findsOneWidget);
     expect(inHealth(failureMessage), findsNothing);
     expect(inHealth(HealthPresentation.secureTitle), findsNothing);
+    await openPermissions(tester);
     expect(status('Accessibility service', 'Required'), findsOneWidget);
     expect(status('Background lock shield', 'Required'), findsOneWidget);
     expect(status('Usage access', 'Recommended'), findsOneWidget);
@@ -171,6 +186,7 @@ void main() {
     );
 
     expect(inHealth(setupMessage), findsOneWidget);
+    await openPermissions(tester);
     expect(status('Usage access', 'Enabled'), findsOneWidget);
     expect(status('Accessibility service', 'Required'), findsOneWidget);
     expect(status('Background lock shield', 'Required'), findsOneWidget);
@@ -187,6 +203,7 @@ void main() {
     );
 
     expect(inHealth(setupMessage), findsOneWidget);
+    await openPermissions(tester);
     expect(status('Accessibility service', 'Enabled'), findsOneWidget);
     expect(status('Background lock shield', 'Required'), findsOneWidget);
     expectNoLegacyBanners();
@@ -256,6 +273,7 @@ void main() {
 
     expect(inHealth(HealthPresentation.attentionTitle), findsOneWidget);
     expectIssueNamed('Usage Access was turned off');
+    await openPermissions(tester);
     expect(status('Usage access', 'Recommended'), findsOneWidget);
     expectNoLegacyBanners();
   });
@@ -311,6 +329,7 @@ void main() {
     expect(inHealth(HealthPresentation.offlineTitle), findsOneWidget);
     expectIssueNamed('Display over other apps was turned off');
     expect(inHealth(setupMessage), findsNothing);
+    await openPermissions(tester);
     expect(status('Background lock shield', 'Required'), findsOneWidget);
     expectNoLegacyBanners();
   });

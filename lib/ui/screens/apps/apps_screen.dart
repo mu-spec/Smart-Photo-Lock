@@ -44,7 +44,7 @@ class AppsScreen extends StatefulWidget {
 
   static const String title = 'Apps';
   static const String protectedLabel = 'Protected';
-  static const String unlockedLabel = 'Unlocked';
+  static const String unlockedLabel = 'Unprotected';
   static const String errorTitle = 'Could not load apps';
   static const String retryLabel = 'Retry';
   static const String emptyTitle = 'No apps found';
@@ -947,13 +947,18 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               DsSpacing.lg,
-              DsSpacing.sm,
+              DsSpacing.xxs,
               DsSpacing.lg,
               0,
             ),
             child: Row(
               children: <Widget>[
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    AppsScreen.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
                 if (_state == _LoadState.ready) ...<Widget>[
                   TextButton(
                     key: const Key('apps_select_button'),
@@ -975,9 +980,9 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               DsSpacing.lg,
-              DsSpacing.xs,
+              DsSpacing.xxs,
               DsSpacing.lg,
-              DsSpacing.sm,
+              DsSpacing.xs,
             ),
             child: DsTextField(
               key: const Key('apps_search_field'),
@@ -1004,16 +1009,19 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                 DsSpacing.lg,
                 DsSpacing.sm,
               ),
-              child: DsSegmented<AppsFilter>(
-                segments: <DsSegment<AppsFilter>>[
-                  for (final AppsFilter filter in AppsFilter.values)
-                    DsSegment<AppsFilter>(
-                      value: filter,
-                      label: filter.label,
-                    ),
-                ],
-                selected: _filter,
-                onSelected: _setFilter,
+              child: SizedBox(
+                width: double.infinity,
+                child: DsSegmented<AppsFilter>(
+                  segments: <DsSegment<AppsFilter>>[
+                    for (final AppsFilter filter in AppsFilter.values)
+                      DsSegment<AppsFilter>(
+                        value: filter,
+                        label: filter.label,
+                      ),
+                  ],
+                  selected: _filter,
+                  onSelected: _setFilter,
+                ),
               ),
             ),
           Expanded(child: _buildBody()),
@@ -1121,7 +1129,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
           padding: const EdgeInsets.only(bottom: DsSpacing.xl),
           // Uniform two-line ListTile rows: a fixed extent lets the
           // list skip per-row layout during fast scrolls (Phase 3H).
-          itemExtent: 72,
+          itemExtent: MediaQuery.textScalerOf(context).scale(14) > 16 ? 78 : 62,
           itemCount: visible.length,
           itemBuilder: (BuildContext context, int index) {
             final AppEntry app = visible[index];

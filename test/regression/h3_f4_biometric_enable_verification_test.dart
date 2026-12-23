@@ -64,6 +64,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Authentication').first);
+    await tester.pumpAndSettle();
   }
 
   Finder biometricRow() =>

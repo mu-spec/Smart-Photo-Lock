@@ -381,32 +381,10 @@ class _ProtectionStatusCard extends StatelessWidget {
         issue.cause == HealthCause.noProtectedApps);
     final bool setupIncomplete = problems.any((HealthIssue issue) =>
         issue.cause == HealthCause.setupIncomplete);
-    final Map<HealthComponent, ComponentStatus> components =
-        report?.components ?? const <HealthComponent, ComponentStatus>{};
-    // No protected apps is a user-choice state, not a protection failure.
-    // Only use the neutral label when the live checks required to protect an
-    // app are otherwise healthy; any genuine issue keeps its warning headline.
-    final bool accessibilityReady =
-        components[HealthComponent.accessibilityDetection] ==
-            ComponentStatus.operational;
-    final bool usagePathReady =
-        components[HealthComponent.usageAccessDetection] ==
-                ComponentStatus.operational &&
-            components[HealthComponent.watcher] ==
-                ComponentStatus.operational;
-    final bool detectionReady = accessibilityReady || usagePathReady;
-    final bool noAppsChecksReady = noApps &&
-        appCount == 0 &&
-        report != null &&
-        problems.length == 1 &&
-        !report.stale &&
-        components[HealthComponent.nativeHealth] ==
-            ComponentStatus.operational &&
-        components[HealthComponent.overlay] == ComponentStatus.operational &&
-        components[HealthComponent.shield] == ComponentStatus.operational &&
-        detectionReady;
-    final String displayTitle =
-        noAppsChecksReady ? 'Not Active' : status.title;
+    // The shared HealthPresentation decides whether no-app inactivity is
+    // neutral. It checks required permissions while ignoring the watcher and
+    // shield, which are intentionally stopped when there is nothing to lock.
+    final String displayTitle = status.title;
 
     final String? actionLabel;
     final VoidCallback? action;

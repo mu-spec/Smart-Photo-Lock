@@ -102,6 +102,13 @@ void main() {
   Future<void> openSecurity(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('nav_security')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Security Activity').first);
+    await tester.pumpAndSettle();
+    final Finder recommendations =
+        find.byKey(const Key('security_center_recommendation_details'));
+    await tester.ensureVisible(recommendations);
+    await tester.tap(recommendations);
+    await tester.pumpAndSettle();
   }
 
   testWidgets(

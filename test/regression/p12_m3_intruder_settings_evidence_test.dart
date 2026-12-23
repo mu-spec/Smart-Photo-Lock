@@ -92,6 +92,12 @@ void main() {
   Future<void> pumpSettings(WidgetTester tester) =>
       pump(tester, IntruderSettingsScreen(container: c));
 
+  Future<void> pumpSecurity(WidgetTester tester) async {
+    await pump(tester, const Scaffold(body: SecurityScreen()));
+    await tester.tap(find.text('Intruder Protection').first);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> typePin(WidgetTester tester, String pin) async {
     expect(find.byType(PinUnlockScreen), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 250));
@@ -153,7 +159,7 @@ void main() {
         (WidgetTester tester) async {
       await c.auth.enrollPin(_pin);
       await seed(<int>[1, 2]);
-      await pump(tester, const Scaffold(body: SecurityScreen()));
+      await pumpSecurity(tester);
       await tapKey(tester, 'intruder_settings_row');
       expect(find.byType(IntruderSettingsScreen), findsOneWidget);
       expect(find.byType(PinUnlockScreen), findsNothing);
@@ -174,7 +180,7 @@ void main() {
       await c.auth.enrollPin(_pin);
       await pumpSettings(tester);
 
-      await tapKey(tester, 'intruder_threshold_dropdown');
+      await tapKey(tester, 'intruder_threshold_row');
       await tester.tap(find.text('5 wrong attempts').last);
       await tester.pumpAndSettle();
       await cancelVerification(tester);
@@ -184,7 +190,7 @@ void main() {
       expect(find.text(IntruderSettingsText.notChanged), findsOneWidget);
       expect(find.text('3 wrong attempts'), findsOneWidget);
 
-      await tapKey(tester, 'intruder_threshold_dropdown');
+      await tapKey(tester, 'intruder_threshold_row');
       await tester.tap(find.text('5 wrong attempts').last);
       await tester.pumpAndSettle();
       await typePin(tester, _pin);
@@ -204,7 +210,7 @@ void main() {
       expect(find.text('30 days'), findsOneWidget);
 
       Future<void> pick(String label) async {
-        await tapKey(tester, 'history_retention_dropdown');
+        await tapKey(tester, 'history_retention_row');
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
       }
@@ -276,7 +282,7 @@ void main() {
       final CredentialState before = (await c.auth.status()).valueOrNull!;
       expect(before.lockedOutUntil, isNotNull);
       await pumpSettings(tester);
-      await tapKey(tester, 'intruder_threshold_dropdown');
+      await tapKey(tester, 'intruder_threshold_row');
       await tester.tap(find.text('7 wrong attempts').last);
       await tester.pumpAndSettle();
       if (find.byType(PinUnlockScreen).evaluate().isNotEmpty) {
@@ -737,7 +743,7 @@ void main() {
         'request; declining requests and writes nothing',
         (WidgetTester tester) async {
       await c.auth.enrollPin(_pin);
-      await pump(tester, const Scaffold(body: SecurityScreen()));
+      await pumpSecurity(tester);
       await tapPhoto(tester);
       expect(find.text(SecurityScreen.intruderConsentTitle), findsNothing,
           reason: 'verification comes first');
@@ -755,7 +761,7 @@ void main() {
     testWidgets('accepting consent requests permission, then saves',
         (WidgetTester tester) async {
       await c.auth.enrollPin(_pin);
-      await pump(tester, const Scaffold(body: SecurityScreen()));
+      await pumpSecurity(tester);
       await tapPhoto(tester);
       await typePin(tester, _pin);
       await tester.tap(find.byKey(const Key('intruder_consent_accept')));
@@ -771,7 +777,7 @@ void main() {
       await c.intruderDefenseSettings
           .write(const IntruderDefenseSettings(evidenceEnabled: true));
       await seed(<int>[1]);
-      await pump(tester, const Scaffold(body: SecurityScreen()));
+      await pumpSecurity(tester);
       await tapPhoto(tester);
       await typePin(tester, _pin);
       expect(find.text(SecurityScreen.intruderConsentTitle), findsNothing);

@@ -180,7 +180,11 @@ Future<void> _go(WidgetTester tester, String tab) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openSecurity(WidgetTester tester) => _go(tester, 'nav_security');
+Future<void> _openSecurity(WidgetTester tester) async {
+  await _go(tester, 'nav_security');
+  await tester.tap(find.text('Security Activity').first);
+  await tester.pumpAndSettle();
+}
 
 Finder _inKey(String key, Finder f) =>
     find.descendant(of: find.byKey(Key(key)), matching: f, matchRoot: true);
@@ -287,6 +291,8 @@ void main() {
             ),
           ),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Security Activity').first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'no overflow');
         expect(

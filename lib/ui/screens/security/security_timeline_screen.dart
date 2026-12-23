@@ -41,6 +41,7 @@ import '../../../security/timeline/security_journal_event.dart';
 import '../../../security/timeline/security_timeline.dart';
 import '../../../security/timeline/security_timeline_grouping.dart';
 import '../../../services/screen_state_service.dart';
+import '../../../services/secure_window_guard.dart';
 import '../../../utilities/result.dart';
 import 'app_credential_verification.dart';
 import 'intruder_owner_verification.dart';
@@ -400,6 +401,7 @@ class _SecurityTimelineScreenState extends State<SecurityTimelineScreen>
   bool _reloadOnSurface = false;
   Timer? _expiry;
   StreamSubscription<Result<ScreenStateEvent>>? _screen;
+  SecureWindowLease? _secureWindow;
 
   IntruderOwnerSession get session => widget.session;
 
@@ -416,6 +418,7 @@ class _SecurityTimelineScreenState extends State<SecurityTimelineScreen>
   @override
   void initState() {
     super.initState();
+    _secureWindow = SecureWindowGuard.acquire(widget.container.overlay);
     WidgetsBinding.instance.addObserver(this);
     session.addListener(_onInvalidated);
     if (!session.isValid) _onInvalidated('expired');
@@ -471,7 +474,7 @@ class _SecurityTimelineScreenState extends State<SecurityTimelineScreen>
     final int op = ++_loadOp;
     final AppContainer c = widget.container;
     if (!session.isValid) return;
-    final Result<void> secure = await c.overlay.setSecureWindow(true);
+    final Result<void> secure = await _secureWindow!.enable();
     if (!mounted || !session.isValid || op != _loadOp) return;
     if (secure.isFailure) {
       setState(() => _secureFailed = true); // fail closed: nothing is read
@@ -511,6 +514,7 @@ class _SecurityTimelineScreenState extends State<SecurityTimelineScreen>
     session.removeListener(_onInvalidated);
     session.invalidate('closed');
     _snapshot = null;
+    unawaited(_secureWindow?.release());
     super.dispose();
   }
 

@@ -56,6 +56,7 @@ void main() {
   Future<AppContainer> pumpWithScope(
     WidgetTester tester, {
     AppContainer? container,
+    bool openAuthentication = true,
   }) async {
     final AppContainer c = container ?? AppContainer.inMemory();
     // Taller test surface: the authentication rows (Biometric unlock sits
@@ -90,8 +91,45 @@ void main() {
     );
     // Let the async settings load complete (status load + setState).
     await tester.pumpAndSettle();
+    if (openAuthentication) {
+      await tester.tap(find.text('Authentication').first);
+      await tester.pumpAndSettle();
+    }
     return c;
   }
+
+  Future<void> openCategory(WidgetTester tester, String title) async {
+    if (find.byTooltip('Back to Security').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Back to Security'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(title).first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openRelock(WidgetTester tester) =>
+      openCategory(tester, 'Re-lock Settings');
+
+  Future<void> openPermissions(WidgetTester tester) =>
+      openCategory(tester, 'Protection & Permissions');
+
+  testWidgets('Security landing opens a headed category and handles Android Back',
+      (WidgetTester tester) async {
+    await pumpWithScope(tester, openAuthentication: false);
+    expect(find.text('Protection & Permissions'), findsOneWidget);
+    expect(find.text('Authentication'), findsOneWidget);
+
+    await tester.tap(find.text('Authentication').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Set up PIN'), findsOneWidget);
+    expect(find.byTooltip('Back to Security'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Protection & Permissions'), findsOneWidget);
+    expect(find.byTooltip('Back to Security'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   // -------------------------------------------------------------------
   // PIN row
@@ -202,13 +240,10 @@ void main() {
 
     expect(find.text(SecurityScreen.patternVisibilityTitle), findsOneWidget);
     final Finder switches = find.byType(Switch);
-    // Switches: [Visible pattern, Randomized keypad, Intruder photo,
-    // Intruder alarm] — Phase 12 / M2 added the two owner-only intruder
-    // switches, which must be OFF by default.
-    expect(switches, findsNWidgets(4));
+    // Authentication controls are grouped separately from intruder settings.
+    expect(switches, findsNWidgets(2));
     expect(tester.widget<Switch>(switches.first).value, isTrue);
-    expect(tester.widget<Switch>(switches.at(2)).value, isFalse);
-    expect(tester.widget<Switch>(switches.at(3)).value, isFalse);
+    expect(tester.widget<Switch>(switches.at(1)).value, isFalse);
 
     await tester.tap(switches.first);
     await tester.pumpAndSettle();
@@ -235,6 +270,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.text('Authentication').first);
+    await tester.pumpAndSettle();
 
     final Switch toggle = tester.widget<Switch>(find.byType(Switch).first);
     expect(toggle.onChanged, isNull);
@@ -404,6 +441,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(usageAccessGranted: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Usage access'), findsOneWidget);
     expect(
@@ -427,6 +465,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(usageAccessGranted: true);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Usage access'), findsOneWidget);
     expect(
@@ -450,6 +489,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(usageAccessGranted: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     final Finder usageRow = find.text('Usage access');
     await tester.ensureVisible(usageRow);
@@ -469,6 +509,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(accessibilityEnabled: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Accessibility service'), findsOneWidget);
     expect(
@@ -492,6 +533,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(accessibilityEnabled: true);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Accessibility service'), findsOneWidget);
     expect(
@@ -515,6 +557,7 @@ void main() {
     final AppContainer container =
         AppContainer.inMemory(accessibilityEnabled: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     final Finder row = find.text('Accessibility service');
     await tester.ensureVisible(row);
@@ -533,6 +576,7 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory(overlayGranted: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Background lock shield'), findsOneWidget);
     expect(
@@ -548,6 +592,7 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory(overlayGranted: true);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     expect(find.text('Background lock shield'), findsOneWidget);
     expect(
@@ -563,6 +608,7 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory(overlayGranted: false);
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
     final Finder row = find.text('Background lock shield');
     await tester.ensureVisible(row);
@@ -581,13 +627,9 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory();
     await pumpWithScope(tester, container: container);
+    await openPermissions(tester);
 
-    // The setup banner also carries a 'Set up' action; scope to the
-    // section title row.
-    final Finder setUp = find.descendant(
-      of: find.byType(DsSectionTitle),
-      matching: find.text('Set up'),
-    );
+    final Finder setUp = find.text('Required access');
     await tester.ensureVisible(setUp);
     await tester.pumpAndSettle();
     await tester.tap(setUp);
@@ -607,12 +649,13 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory();
     await pumpWithScope(tester, container: container);
+    await openRelock(tester);
 
     final Finder selector = find.byKey(const Key('grace_selector'));
     await tester.ensureVisible(selector);
     await tester.pumpAndSettle();
-    expect(find.text('Grace period'), findsOneWidget);
-    expect(find.text('Immediate'), findsOneWidget);
+    expect(find.text('Re-lock Settings'), findsOneWidget);
+    expect(find.text('Immediately'), findsOneWidget);
     expect(find.text('30 seconds'), findsOneWidget);
 
     await tester.tap(find.text('30 seconds'));
@@ -646,6 +689,7 @@ void main() {
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory();
     await pumpWithScope(tester, container: container);
+    await openRelock(tester);
 
     final Finder selector = find.byKey(const Key('grace_selector'));
     await tester.ensureVisible(selector);
@@ -663,6 +707,7 @@ void main() {
       ..failGraceWrites = true;
     final AppContainer container = AppContainer.inMemory(database: database);
     await pumpWithScope(tester, container: container);
+    await openRelock(tester);
 
     final Finder selector = find.byKey(const Key('grace_selector'));
     await tester.ensureVisible(selector);

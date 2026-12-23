@@ -185,6 +185,8 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Intruder Protection').first);
+      await tester.pumpAndSettle();
     }
 
     Finder switchOf(String key) => find.descendant(

@@ -420,13 +420,18 @@ void main() {
         await tester.tap(find.byKey(Key(tab)));
         await tester.pumpAndSettle();
       }
-      // Phase 9 / M1 (intentionally updated): opening the Security tab is
-      // now its own refresh point (the Security Center checks health once
-      // per activation). Home still never probes while hidden, and no
-      // other tab, re-selection or shell rebuild probes.
-      expect(fx.watcher.getHealthCalls, probes + 1,
-          reason: 'one probe from the Security tab activation only');
+      // Security's compact landing does not read the detailed health report;
+      // opening Security Activity is the explicit refresh point. Home still
+      // never probes while hidden, and no other tab or shell rebuild probes.
+      expect(fx.watcher.getHealthCalls, probes,
+          reason: 'landing and other tabs do not read health');
 
+      await tester.tap(find.byKey(const Key('nav_security')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Security Activity').first);
+      await tester.pumpAndSettle();
+      expect(fx.watcher.getHealthCalls, probes + 1,
+          reason: 'Security Activity checks health when opened');
       await tester.tap(find.byKey(const Key('nav_home')));
       await tester.pumpAndSettle();
       expect(fx.watcher.getHealthCalls, probes + 2);
@@ -608,7 +613,8 @@ void main() {
         const Key('health_repair_protection_not_configured'),
       );
       expect(find.byType(ProtectionHealthScreen), findsNothing);
-      expect(find.text(SecurityScreen.description), findsOneWidget);
+      expect(find.text('Security'), findsOneWidget);
+      expect(find.text('Authentication'), findsOneWidget);
     });
 
     testWidgets('no-protected-apps repair continues on the Apps tab',

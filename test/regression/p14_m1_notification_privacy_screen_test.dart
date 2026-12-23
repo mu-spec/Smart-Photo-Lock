@@ -96,15 +96,12 @@ void main() {
       'W-1 Security screen row opens the screen without verification; both '
       'protected apps listed as Off', (WidgetTester tester) async {
     await pump(tester, const SecurityScreen());
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey<String>('notification_privacy_row')), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.byKey(const ValueKey<String>('notification_privacy_row')));
+    await tester.tap(find.text('Notification Privacy').first);
     await tester.pumpAndSettle();
     expect(find.byType(NotificationPrivacyScreen), findsOneWidget);
     expect(find.byType(PinUnlockScreen), findsNothing);
+    await tester.tap(find.byKey(const Key('np_privacy_details')));
+    await tester.pumpAndSettle();
     expect(find.text(NotificationPrivacyText.intro), findsOneWidget);
     expect(subtitleOf(tester, _bank), 'Off');
     expect(subtitleOf(tester, _chat), 'Off');
@@ -114,10 +111,9 @@ void main() {
       'W-2 access not granted: status, hint and the Android-settings fallback '
       'per app; buttons call the native links', (WidgetTester tester) async {
     await pumpScreen(tester);
-    final ListTile status =
+    final Text status =
         tester.widget(find.byKey(const Key('np_access_status')));
-    expect(
-        (status.trailing! as Text).data, NotificationPrivacyText.accessMissing);
+    expect(status.data, NotificationPrivacyText.accessMissing);
     expect(find.text(NotificationPrivacyText.accessHint), findsOneWidget);
     await tester.tap(find.byKey(const Key('np_open_access')));
     await tester.pumpAndSettle();
@@ -131,10 +127,9 @@ void main() {
       (WidgetTester tester) async {
     native.accessGranted = true;
     await pumpScreen(tester);
-    final ListTile status =
+    final Text status =
         tester.widget(find.byKey(const Key('np_access_status')));
-    expect(
-        (status.trailing! as Text).data, NotificationPrivacyText.accessGranted);
+    expect(status.data, NotificationPrivacyText.accessGranted);
     expect(find.text(NotificationPrivacyText.accessHint), findsNothing);
     expect(find.byKey(const Key('np_android_settings_$_bank')), findsNothing);
   });

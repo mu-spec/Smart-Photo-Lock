@@ -79,7 +79,8 @@ void main() {
       expect(find.byKey(const Key('smart_home_screen')), findsOneWidget);
 
       await go(tester, 'nav_security');
-      expect(find.text(SecurityScreen.description), findsOneWidget);
+      expect(find.text('Security'), findsOneWidget);
+      expect(find.text('Authentication'), findsOneWidget);
 
       await go(tester, 'nav_settings');
       expect(find.text(SettingsScreen.description), findsOneWidget);

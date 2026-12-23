@@ -229,93 +229,212 @@ class _NotificationPrivacyScreenState extends State<NotificationPrivacyScreen>
           : ListView(
               padding: const EdgeInsets.all(DsSpacing.lg),
               children: <Widget>[
-                const Text(NotificationPrivacyText.intro),
-                const SizedBox(height: DsSpacing.sm),
-                const Text(NotificationPrivacyText.limits,
-                    key: Key('np_limits')),
-                const SizedBox(height: 8),
-                const Text(NotificationPrivacyText.profilesNote,
-                    key: Key('np_profiles_note')),
-                const SizedBox(height: DsSpacing.md),
-                if (v.status != null &&
-                    v.status!.accessGranted &&
-                    !v.status!.placeholdersAllowed &&
-                    v.apps.any((ProtectedApp a) =>
-                        v.settings.modeFor(a.packageName) !=
-                        NotificationPrivacyMode.off)) ...<Widget>[
+                if (!v.writable)
                   DsCard(
-                    key: const Key('np_placeholders_blocked'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Text(NotificationPrivacyText.placeholdersBlocked),
-                        TextButton(
-                          key: const Key('np_allow_placeholders'),
-                          onPressed: _busy ? null : _openOwnSettings,
-                          child: const Text(
-                              NotificationPrivacyText.allowPlaceholders),
-                        ),
-                      ],
+                    color: context.dsColors.warning.withValues(alpha: 0.08),
+                    child: const Text(
+                      NotificationPrivacyText.unavailable,
+                      key: Key('np_unavailable'),
                     ),
                   ),
-                  const SizedBox(height: DsSpacing.md),
-                ],
-                if (!v.writable) ...<Widget>[
-                  const Text(NotificationPrivacyText.unavailable,
-                      key: Key('np_unavailable')),
-                  const SizedBox(height: DsSpacing.md),
-                ],
                 DsCard(
+                  key: const Key('np_access_card'),
+                  padding: DsInsets.cardCompact,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      ListTile(
-                        key: const Key('np_access_status'),
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(NotificationPrivacyText.accessTitle),
-                        trailing: Text(v.status == null
-                            ? NotificationPrivacyText.accessUnknown
-                            : v.status!.accessGranted
-                                ? NotificationPrivacyText.accessGranted
-                                : NotificationPrivacyText.accessMissing),
+                      Row(
+                        children: <Widget>[
+                          DsIconBadge(
+                            icon: Icons.notifications_active_outlined,
+                            tone: v.status?.accessGranted == true
+                                ? DsIconTone.mint
+                                : DsIconTone.amber,
+                          ),
+                          const SizedBox(width: DsSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  NotificationPrivacyText.accessTitle,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  v.status == null
+                                      ? NotificationPrivacyText.accessUnknown
+                                      : v.status!.accessGranted
+                                          ? NotificationPrivacyText.accessGranted
+                                          : NotificationPrivacyText.accessMissing,
+                                  key: const Key('np_access_status'),
+                                  style: Theme.of(context)
+                                      .textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: v.status?.accessGranted == true
+                                            ? context.dsColors.success
+                                            : context.dsColors.warning,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: DsSpacing.xs),
+                      Text(
+                        'This lets Smart App Lock hide protected-app alerts. '
+                        'It checks the sending app, never message content. '
+                        'Android may show an alert briefly before it is hidden; '
+                        'ongoing alerts cannot be hidden.',
+                        key: const Key('np_permission_disclosure'),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (v.status?.accessGranted != true) ...<Widget>[
-                        const Text(NotificationPrivacyText.accessHint),
-                        const SizedBox(height: DsSpacing.sm),
+                        const SizedBox(height: DsSpacing.xxs),
+                        Text(
+                          NotificationPrivacyText.accessHint,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: context.dsColors.textSecondary,
+                              ),
+                        ),
                       ],
-                      TextButton(
-                        key: const Key('np_open_access'),
-                        onPressed: _busy ? null : _openAccess,
-                        child: const Text(NotificationPrivacyText.openAccess),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          key: const Key('np_open_access'),
+                          onPressed: _busy ? null : _openAccess,
+                          child: const Text(NotificationPrivacyText.openAccess),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: DsSpacing.lg),
+                if (v.status != null &&
+                    v.status!.accessGranted &&
+                    !v.status!.placeholdersAllowed &&
+                    v.apps.any((ProtectedApp app) =>
+                        v.settings.modeFor(app.packageName) !=
+                        NotificationPrivacyMode.off))
+                  DsCard(
+                    key: const Key('np_placeholders_blocked'),
+                    color: context.dsColors.warning.withValues(alpha: 0.08),
+                    padding: DsInsets.cardCompact,
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.info_outline,
+                            color: context.dsColors.warning),
+                        const SizedBox(width: DsSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            NotificationPrivacyText.placeholdersBlocked,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          key: const Key('np_allow_placeholders'),
+                          onPressed: _busy ? null : _openOwnSettings,
+                          child: const Text('Settings'),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (v.apps.isEmpty)
-                  const Text(NotificationPrivacyText.noApps,
-                      key: Key('np_no_apps'))
+                  DsCard(
+                    key: const Key('np_no_apps'),
+                    child: Text(NotificationPrivacyText.noApps),
+                  )
                 else
                   DsCard(
+                    key: const Key('np_app_controls'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DsSpacing.md,
+                      vertical: DsSpacing.xxs,
+                    ),
                     child: Column(
                       children: <Widget>[
-                        for (final ProtectedApp app in v.apps)
+                        for (int index = 0; index < v.apps.length; index++) ...<Widget>[
+                          if (index > 0) const Divider(height: 1),
                           _AppRow(
-                            app: app,
-                            mode: v.settings.modeFor(app.packageName),
-                            raisedTo: v.status?.raisedNow[app.packageName],
+                            app: v.apps[index],
+                            mode: v.settings.modeFor(v.apps[index].packageName),
+                            raisedTo: v.status?.raisedNow[
+                                v.apps[index].packageName],
                             showAndroidLink: v.status?.accessGranted != true,
                             onTap: !v.writable || _busy
                                 ? null
                                 : () => _choose(
-                                    app, v.settings.modeFor(app.packageName)),
+                                      v.apps[index],
+                                      v.settings.modeFor(
+                                          v.apps[index].packageName),
+                                    ),
                             onAndroidSettings: _busy
                                 ? null
-                                : () => _openAndroidSettings(app.packageName),
+                                : () => _openAndroidSettings(
+                                      v.apps[index].packageName,
+                                    ),
                           ),
+                        ],
                       ],
                     ),
                   ),
+                DsCard(
+                  key: const Key('np_limits_compact'),
+                  padding: DsInsets.cardCompact,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(Icons.info_outline, color: context.dsColors.warning),
+                      const SizedBox(width: DsSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Notifications may appear briefly before hiding. '
+                          'Ongoing calls, music and service alerts cannot be hidden.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                DsCard(
+                  padding: EdgeInsets.zero,
+                  child: ExpansionTile(
+                    key: const Key('np_privacy_details'),
+                    title: const Text('Privacy & Android limits'),
+                    childrenPadding: const EdgeInsets.fromLTRB(
+                      DsSpacing.md,
+                      0,
+                      DsSpacing.md,
+                      DsSpacing.md,
+                    ),
+                    children: <Widget>[
+                      Text(
+                        NotificationPrivacyText.intro,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: DsSpacing.sm),
+                      Text(
+                        NotificationPrivacyText.limits,
+                        key: const Key('np_limits'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: DsSpacing.sm),
+                      Text(
+                        NotificationPrivacyText.profilesNote,
+                        key: const Key('np_profiles_note'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          key: const Key('np_android_own_settings'),
+                          onPressed: _busy ? null : _openOwnSettings,
+                          child: const Text(
+                              NotificationPrivacyText.androidSettings),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
     );

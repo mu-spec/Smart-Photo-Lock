@@ -272,7 +272,22 @@ Future<void> _go(WidgetTester tester, String tab) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openSecurity(WidgetTester tester) => _go(tester, 'nav_security');
+Future<void> _openSecurity(WidgetTester tester) async {
+  await _go(tester, 'nav_security');
+  await tester.tap(find.text('Security Activity').first);
+  await tester.pumpAndSettle();
+  for (final String key in <String>[
+    'security_center_score_details',
+    'security_center_recommendation_details',
+  ]) {
+    final Finder tile = find.byKey(Key(key));
+    if (tile.evaluate().isNotEmpty) {
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+  }
+}
 
 Future<void> _resume(WidgetTester tester) async {
   for (final AppLifecycleState s in const <AppLifecycleState>[
@@ -460,8 +475,8 @@ void main() {
           .getTopLeft(find.byKey(const Key('security_center_recommendations')))
           .dy;
       expect(health < score && score < rec, isTrue);
-      expect(find.byKey(const Key('grace_selector')), findsOneWidget);
-      expect(find.text(SecurityScreen.changePinTitle), findsWidgets);
+      expect(find.text('Show Grace period'), findsOneWidget);
+      expect(find.byKey(const Key('security_timeline_row')), findsOneWidget);
     });
 
     for (final Brightness brightness in Brightness.values) {
@@ -496,6 +511,17 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Security Activity').first);
+        await tester.pumpAndSettle();
+        for (final String key in <String>[
+          'security_center_score_details',
+          'security_center_recommendation_details',
+        ]) {
+          final Finder tile = find.byKey(Key(key));
+          await tester.ensureVisible(tile);
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+        }
         expect(tester.takeException(), isNull, reason: 'no overflow');
 
         final List<String> ids = _itemIds(tester);
@@ -965,24 +991,24 @@ void main() {
           _inKey(
               'sc_rec_action_${_R.relockId}', find.text('Show Grace period')),
           findsOneWidget);
-      // Precondition: the Re-lock section is not built at all yet (not
-      // even in the lazy list's cache), so the button must scroll to it.
-      expect(find.byKey(const Key('grace_selector'), skipOffstage: false),
-          findsNothing);
       await tester.tap(show);
       await tester.pumpAndSettle();
       final Finder selector = find.byKey(const Key('grace_selector'));
       expect(selector, findsOneWidget);
       final Rect r = tester.getRect(selector);
       expect(r.top >= 0 && r.bottom <= 500, isTrue,
-          reason: 'the Grace period selector is on screen: $r');
+          reason: 'the Re-lock options are on screen: $r');
       expect(fx.db.settingWrites, 0, reason: 'showing changes nothing');
       expect(fx.watcher.gracePeriod, const Duration(minutes: 5));
 
-      // The user's own choice through the existing selector.
+      // The recommendation opens the real Re-lock controls; the user's
+      // choice updates the saved policy, then Activity reflects it on return.
       await tester.tap(_inKey('grace_selector', find.text('1 minute')));
       await tester.pumpAndSettle();
       expect(fx.watcher.gracePeriod, const Duration(minutes: 1));
+      await tester.tap(find.byTooltip('Back to Security'));
+      await tester.pumpAndSettle();
+      await _openSecurity(tester);
       await _scrollTo(tester, find.byKey(const Key('sc_score_value')));
       await tester.pumpAndSettle();
       expect(_points(tester), 80);
@@ -1017,8 +1043,15 @@ void main() {
       expect(fx.watcher.gracePeriod, const Duration(minutes: 5));
       expect(fx.db.settingWrites, 0);
 
+      await tester.tap(find.byTooltip('Back to Security'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Re-lock Settings').first);
+      await tester.pumpAndSettle();
       await tester.tap(_inKey('grace_selector', find.text('1 minute')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back to Security'));
+      await tester.pumpAndSettle();
+      await _openSecurity(tester);
       expect(_points(tester), 80);
       expect(_itemIds(tester), <String>[_R.relockId]);
       expect(

@@ -45,6 +45,7 @@ HealthSignals _signals({
   bool? overlay = true,
   bool overlayEver = false,
   bool? accessibility = true,
+  bool? usageAccess = true,
   bool? watcher = true,
   bool? restricted = false,
   DateTime? at,
@@ -59,7 +60,7 @@ HealthSignals _signals({
       overlayEverGranted: overlayEver,
       accessibilityEnabled: accessibility,
       accessibilityConnected: true,
-      usageAccessGranted: true,
+      usageAccessGranted: usageAccess,
       nativeHealthAvailable: true,
       watcherRunning: watcher,
       shieldArmed: true,
@@ -192,9 +193,42 @@ void main() {
         _signals(configured: false, credential: true, apps: false),
       );
       final HealthStatusView c = HealthPresentation.status(choice);
+      expect(c.title, 'Not Active');
       expect(c.level, SecurityLevel.notSet);
-      expect(c.message, contains('No apps are protected'));
+      expect(c.message, contains('No apps are selected'));
       expect(c.message, isNot(contains('may not work')));
+    });
+
+    test('zero apps is Not Active only when required checks are healthy', () {
+      final HealthStatusView ready = HealthPresentation.status(
+        _eval(_signals(configured: false, credential: true, apps: false)),
+      );
+      expect(ready.title, 'Not Active');
+      expect(ready.level, SecurityLevel.notSet);
+
+      final HealthStatusView missingOverlay = HealthPresentation.status(
+        _eval(_signals(
+          configured: false,
+          credential: true,
+          apps: false,
+          overlay: false,
+        )),
+      );
+      expect(missingOverlay.title, HealthPresentation.offlineTitle);
+      expect(missingOverlay.level, SecurityLevel.vulnerable);
+
+      final HealthStatusView missingDetection = HealthPresentation.status(
+        _eval(_signals(
+          configured: false,
+          credential: true,
+          apps: false,
+          accessibility: false,
+          usageAccess: false,
+          watcher: false,
+        )),
+      );
+      expect(missingDetection.title, HealthPresentation.offlineTitle);
+      expect(missingDetection.level, SecurityLevel.vulnerable);
     });
 
     test('no report / failed check / checking never read as SECURE', () {

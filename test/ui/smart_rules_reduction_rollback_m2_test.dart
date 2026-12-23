@@ -319,7 +319,8 @@ void main() {
       // The draft (Sunday unselected) is still in the form.
       expect(
         tester
-            .widget<FilterChip>(find.byKey(const Key('smart_day_7')))
+            .widget<Semantics>(find.byKey(const Key('smart_day_7')))
+            .properties
             .selected,
         isFalse,
       );

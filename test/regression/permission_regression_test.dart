@@ -85,18 +85,28 @@ void main() {
   Future<void> openSecurity(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('nav_security')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Security Activity').first);
+    await tester.pumpAndSettle();
+    final Finder recommendations =
+        find.byKey(const Key('security_center_recommendation_details'));
+    await tester.ensureVisible(recommendations);
+    await tester.tap(recommendations);
+    await tester.pumpAndSettle();
   }
 
-  /// Security tab → "Set up" action on the App lock permissions section.
+  Future<void> openPermissions(WidgetTester tester) async {
+    if (find.byTooltip('Back to Security').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Back to Security'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Protection & Permissions').first);
+    await tester.pumpAndSettle();
+  }
+
+  /// Security tab → Required access action in its category.
   Future<void> openPermissionSetup(WidgetTester tester) async {
-    await openSecurity(tester);
-    // Scope to the section title row (other cards carry actions too).
-    final Finder setUp = find.descendant(
-      of: find.byType(DsSectionTitle),
-      matching: find.text('Set up'),
-    );
-    await tester.ensureVisible(setUp);
-    await tester.tap(setUp);
+    await openPermissions(tester);
+    await tester.tap(find.text('Required access'));
     await tester.pumpAndSettle();
   }
 
@@ -171,6 +181,7 @@ void main() {
         (WidgetTester tester) async {
       final AppContainer container = await pumpApp(tester);
       await openSecurity(tester);
+      await openPermissions(tester);
 
       expectSecurityLabel(tester, 'Usage access', 'Recommended');
       expectSecurityLabel(tester, 'Accessibility service', 'Required');
@@ -306,6 +317,7 @@ void main() {
         'ready and Granted/Enabled everywhere', (WidgetTester tester) async {
       final AppContainer container = await pumpApp(tester);
       await openSecurity(tester);
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Usage access', 'Recommended');
       expectSecurityLabel(tester, 'Accessibility service', 'Required');
       expectSecurityLabel(tester, 'Background lock shield', 'Required');
@@ -319,12 +331,7 @@ void main() {
 
       // Round-trip through the setup screen: the Security rows refresh
       // when the setup flow returns.
-      final Finder setUp = find.descendant(
-        of: find.byType(DsSectionTitle),
-        matching: find.text('Set up'),
-      );
-      await tester.ensureVisible(setUp);
-      await tester.tap(setUp);
+      await tester.tap(find.text('Required access'));
       await tester.pumpAndSettle();
       expect(
         find.text(PermissionSetupScreen.coreReadyLabel),
@@ -349,6 +356,7 @@ void main() {
         (WidgetTester tester) async {
       final AppContainer container = await pumpApp(tester);
       await openSecurity(tester);
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Usage access', 'Recommended');
       expectSecurityLabel(tester, 'Accessibility service', 'Required');
       expectSecurityLabel(tester, 'Background lock shield', 'Required');
@@ -466,8 +474,9 @@ void main() {
         configured: true,
       );
       await openSecurity(tester);
-      expectSecurityLabel(tester, 'Usage access', 'Enabled');
       expect(inHealth(HealthPresentation.secureTitle), findsOneWidget);
+      await openPermissions(tester);
+      expectSecurityLabel(tester, 'Usage access', 'Enabled');
 
       (container.installedAppsService as StaticInstalledAppsService)
           .usageAccessGranted = false;
@@ -480,6 +489,7 @@ void main() {
       // Usage Access is recommended, not required: no attention dot
       // (Phase 4F badge rule, unchanged).
       expect(shownBadge(), findsNothing);
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Usage access', 'Recommended');
       expectSecurityLabel(tester, 'Accessibility service', 'Enabled');
       expectSecurityLabel(tester, 'Background lock shield', 'Enabled');
@@ -506,6 +516,7 @@ void main() {
       expect(inHealth(HealthPresentation.attentionTitle), findsOneWidget);
       expectIssueNamed('Accessibility service was turned off');
       expect(shownBadge(), findsOneWidget);
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Accessibility service', 'Required');
       expectSecurityLabel(tester, 'Usage access', 'Enabled');
 
@@ -530,6 +541,7 @@ void main() {
       expect(inHealth(HealthPresentation.offlineTitle), findsOneWidget);
       expectIssueNamed('Display over other apps was turned off');
       expect(shownBadge(), findsOneWidget);
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Background lock shield', 'Required');
       expectSecurityLabel(tester, 'Accessibility service', 'Enabled');
 
@@ -553,13 +565,7 @@ void main() {
       await container.capabilityMonitor.probe();
       await tester.pumpAndSettle();
 
-      final Finder setUp = find.descendant(
-        of: find.byType(DsSectionTitle),
-        matching: find.text('Set up'),
-      );
-      await tester.ensureVisible(setUp);
-      await tester.tap(setUp);
-      await tester.pumpAndSettle();
+      await openPermissionSetup(tester);
       expect(
         find.text(PermissionSetupScreen.coreMissingLabel),
         findsOneWidget,
@@ -598,13 +604,7 @@ void main() {
       expect(shownBadge(), findsNothing);
 
       // The setup screen proves the recovered state.
-      final Finder setUp = find.descendant(
-        of: find.byType(DsSectionTitle),
-        matching: find.text('Set up'),
-      );
-      await tester.ensureVisible(setUp);
-      await tester.tap(setUp);
-      await tester.pumpAndSettle();
+      await openPermissionSetup(tester);
       expect(
         find.text(PermissionSetupScreen.coreReadyLabel),
         findsOneWidget,
@@ -633,6 +633,7 @@ void main() {
 
       expect(inHealth(HealthPresentation.offlineTitle), findsOneWidget);
       expectIssueNamed('Display over other apps was turned off');
+      await openPermissions(tester);
       expectSecurityLabel(tester, 'Background lock shield', 'Required');
 
       await container.capabilityMonitor.dispose();

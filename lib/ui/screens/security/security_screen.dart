@@ -219,6 +219,14 @@ class _SecurityScreenState extends State<SecurityScreen>
   }
 
   @override
+  void didUpdateWidget(SecurityScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive && !widget.isActive) {
+      _selectedCategory = null;
+    }
+  }
+
+  @override
   void dispose() {
     _capabilitySubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -844,10 +852,18 @@ class _SecurityScreenState extends State<SecurityScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_selectedCategory != null) {
-      return _buildCategoryPage(_selectedCategory!);
-    }
-    return _buildLanding();
+    final Widget page = _selectedCategory == null
+        ? _buildLanding()
+        : _buildCategoryPage(_selectedCategory!);
+    return PopScope<Object?>(
+      canPop: _selectedCategory == null,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && _selectedCategory != null) {
+          setState(() => _selectedCategory = null);
+        }
+      },
+      child: page,
+    );
   }
 
   Widget _buildLanding() {
@@ -910,7 +926,7 @@ class _SecurityScreenState extends State<SecurityScreen>
         padding: DsInsets.screen,
         children: <Widget>[
           Text(
-            'Security controls',
+            'Manage how your apps and account are protected.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.textSecondary,
             ),

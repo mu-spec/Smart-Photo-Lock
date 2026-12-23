@@ -32,6 +32,7 @@ import '../../../security/credentials/auth_type.dart';
 import '../../../security/intruder/intruder_evidence_store.dart';
 import '../../../security/intruder/intruder_owner_session.dart';
 import '../../../services/screen_state_service.dart';
+import '../../../services/secure_window_guard.dart';
 import '../../../utilities/result.dart';
 import 'app_credential_verification.dart';
 import 'intruder_owner_verification.dart';
@@ -254,6 +255,8 @@ class _IntruderEvidenceScreenState extends State<IntruderEvidenceScreen>
   List<EvidenceItem>? _items;
   EvidenceIndexHealth _health = EvidenceIndexHealth.ok;
   bool _busy = false;
+  bool _secureFailed = false;
+  SecureWindowLease? _secureWindow;
 
   /// Phase 13 / M2: one-shot focus request (never set again once cleared).
   bool _focusPending = false;
@@ -276,6 +279,7 @@ class _IntruderEvidenceScreenState extends State<IntruderEvidenceScreen>
   @override
   void initState() {
     super.initState();
+    _secureWindow = SecureWindowGuard.acquire(widget.container.overlay);
     _focusPending = widget.focusSeq != null;
     WidgetsBinding.instance.addObserver(this);
     session.addListener(_onInvalidated);
@@ -334,10 +338,15 @@ class _IntruderEvidenceScreenState extends State<IntruderEvidenceScreen>
     final int op = ++_loadOp;
     final AppContainer c = widget.container;
     if (!session.isValid) return;
-    // FLAG_SECURE before any evidence metadata renders. A failure is
-    // re-checked by the detail (which then refuses the image).
-    await c.overlay.setSecureWindow(true);
+    // Hold FLAG_SECURE before evidence metadata renders. The lease stays
+    // active while a detail route is above this list.
+    final Result<void> secure = await _secureWindow!.enable();
     if (!mounted || !session.isValid || op != _loadOp) return;
+    if (secure.isFailure) {
+      setState(() => _secureFailed = true);
+      return;
+    }
+    if (_secureFailed) setState(() => _secureFailed = false);
     if (!await intruderOwnerStillCurrent(c.auth, session.method)) {
       session.invalidate('credentialChanged');
       return;
@@ -443,6 +452,7 @@ class _IntruderEvidenceScreenState extends State<IntruderEvidenceScreen>
     WidgetsBinding.instance.removeObserver(this);
     session.removeListener(_onInvalidated);
     session.invalidate('closed');
+    unawaited(_secureWindow?.release());
     super.dispose();
   }
 
@@ -487,7 +497,9 @@ class _IntruderEvidenceScreenState extends State<IntruderEvidenceScreen>
       ),
       body: !valid
           ? const SizedBox.shrink()
-          : items == null
+          : _secureFailed
+              ? const _Message(IntruderEvidenceText.secureFailed)
+              : items == null
               ? const Center(child: CircularProgressIndicator())
               : _health == EvidenceIndexHealth.unsupported
                   ? const _Message(IntruderEvidenceText.unsupported)
@@ -566,6 +578,7 @@ class _IntruderEvidenceDetailScreenState
   int _op = 0;
   bool _busy = false;
   bool _covered = false;
+  SecureWindowLease? _secureWindow;
 
   IntruderOwnerSession get session => widget.session;
 
@@ -603,6 +616,7 @@ class _IntruderEvidenceDetailScreenState
   @override
   void initState() {
     super.initState();
+    _secureWindow = SecureWindowGuard.acquire(widget.container.overlay);
     session.addListener(_onInvalidated);
     unawaited(_load());
   }
@@ -619,7 +633,7 @@ class _IntruderEvidenceDetailScreenState
     final int op = ++_op;
     final AppContainer c = widget.container;
     if (!session.isValid) return;
-    final Result<void> secure = await c.overlay.setSecureWindow(true);
+    final Result<void> secure = await _secureWindow!.enable();
     if (!mounted || !session.isValid || op != _op) return;
     if (secure.isFailure) {
       setState(() => _state = _DetailState.secureFailed);
@@ -725,6 +739,7 @@ class _IntruderEvidenceDetailScreenState
   void dispose() {
     session.removeListener(_onInvalidated);
     _dropImage();
+    unawaited(_secureWindow?.release());
     super.dispose();
   }
 

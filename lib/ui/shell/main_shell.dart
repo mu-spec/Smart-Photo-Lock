@@ -46,7 +46,9 @@ class _MainShellState extends State<MainShell> {
         ? 68
         : 56 + navLabelSize * 1.1;
     return Scaffold(
-      appBar: _selectedIndex == 0 || _selectedIndex == 2
+      appBar: _selectedIndex == 0 ||
+              _selectedIndex == 2 ||
+              _selectedIndex == 3
           ? null
           : AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(index: _selectedIndex, children: _screens),

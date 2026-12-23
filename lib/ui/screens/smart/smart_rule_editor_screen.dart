@@ -457,23 +457,23 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
               _nameSection(context),
               const SizedBox(height: DsSpacing.sm),
               _safetyNote(context),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               if (!_isProfile) ...<Widget>[
                 _appsSection(context),
-                const SizedBox(height: DsSpacing.md),
+                const SizedBox(height: DsSpacing.sm),
               ],
               _daysSection(context),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               _timeSection(context),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               _levelSection(context),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               if (_isProfile) ...<Widget>[
                 _profileSection(context),
-                const SizedBox(height: DsSpacing.md),
+                const SizedBox(height: DsSpacing.sm),
               ],
               _reviewSection(context),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               if (_message != null) ...<Widget>[
                 Semantics(
                   liveRegion: true,
@@ -483,7 +483,7 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
                     child: Text(_message!),
                   ),
                 ),
-                const SizedBox(height: DsSpacing.md),
+                const SizedBox(height: DsSpacing.sm),
               ],
               SmartWideButton(
                 key: const Key('smart_save'),
@@ -493,7 +493,7 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
                 onPressed: _save,
               ),
               if (!_isNew) ...<Widget>[
-                const SizedBox(height: DsSpacing.md),
+                const SizedBox(height: DsSpacing.sm),
                 SmartWideButton(
                   key: const Key('smart_delete'),
                   label: SmartRuleText.delete,
@@ -559,7 +559,15 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
 
   Widget _title(String text) => Semantics(
         header: true,
-        child: DsSectionTitle(text),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: DsSpacing.xxs),
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ),
       );
 
   Widget _nameSection(BuildContext context) => Column(
@@ -570,10 +578,11 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
             controller: _name,
             enabled: !_saving,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: SmartRuleText.nameLabel,
+            decoration: DsInputDecor.build(
+              context.dsColors,
+              label: SmartRuleText.nameLabel,
               errorText: _submitted ? _nameError : null,
-              border: const OutlineInputBorder(),
+              compact: true,
             ),
           ),
         ],
@@ -656,30 +665,72 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _title(SmartRuleText.daysTitle),
-          const SizedBox(height: DsSpacing.xs),
-          Wrap(
-            spacing: DsSpacing.sm,
-            runSpacing: DsSpacing.sm,
-            children: <Widget>[
-              for (final int day in SmartRuleDays.everyDay)
-                Semantics(
-                  label: SmartRuleText.dayLong(day),
-                  excludeSemantics: true,
-                  selected: _days.contains(day),
-                  button: true,
-                  onTap: _saving ? null : () => _toggleDay(day),
-                  child: FilterChip(
-                    key: Key('smart_day_$day'),
-                    label: Text(SmartRuleText.dayShort(day)),
-                    selected: _days.contains(day),
-                    onSelected: _saving ? null : (_) => _toggleDay(day),
-                  ),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool oneRow = constraints.maxWidth >= 360 &&
+                  MediaQuery.textScalerOf(context).scale(14) <= 18;
+              final List<Widget> choices = <Widget>[
+                for (final int day in SmartRuleDays.everyDay)
+                  _dayChoice(day),
+              ];
+              if (oneRow) {
+                return Row(
+                  children: <Widget>[
+                    for (int i = 0; i < choices.length; i++) ...<Widget>[
+                      if (i > 0) const SizedBox(width: DsSpacing.xxs),
+                      Expanded(child: choices[i]),
+                    ],
+                  ],
+                );
+              }
+              return Wrap(
+                spacing: DsSpacing.xs,
+                runSpacing: DsSpacing.xs,
+                children: choices,
+              );
+            },
           ),
           _error(context, _daysError, 'smart_days_error'),
         ],
       );
+
+  Widget _dayChoice(int day) {
+    final bool selected = _days.contains(day);
+    final DsPalette palette = context.dsColors;
+    return Semantics(
+      key: Key('smart_day_$day'),
+      label: SmartRuleText.dayLong(day),
+      selected: selected,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _saving ? null : () => _toggleDay(day),
+          borderRadius: BorderRadius.circular(DsRadii.md),
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? palette.mint : palette.surface,
+              borderRadius: BorderRadius.circular(DsRadii.md),
+              border: Border.all(
+                color: selected
+                    ? palette.primary.withValues(alpha: 0.45)
+                    : palette.border.withValues(alpha: 0.7),
+              ),
+            ),
+            child: Text(
+              SmartRuleText.dayShort(day),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: selected ? palette.primary : palette.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _toggleDay(int day) => setState(() {
         if (!_days.remove(day)) _days.add(day);
@@ -699,35 +750,70 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
             onChanged: _saving ? null : (bool v) => setState(() => _allDay = v),
           ),
           if (!_allDay) ...<Widget>[
-            ListTile(
-              key: const Key('smart_start'),
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.schedule),
-              title: const Text(SmartRuleText.startLabel),
-              subtitle: Text(SmartRuleText.minute(_start)),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: _saving ? null : () => _pick(true),
-            ),
-            ListTile(
-              key: const Key('smart_end'),
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.schedule_outlined),
-              title: const Text(SmartRuleText.endLabel),
-              subtitle: Text(
-                _end < _start
-                    ? '${SmartRuleText.minute(_end)} (next day)'
-                    : SmartRuleText.minute(_end),
-              ),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: _saving ? null : () => _pick(false),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _timeChoice(
+                    key: const Key('smart_start'),
+                    label: SmartRuleText.startLabel,
+                    value: SmartRuleText.minute(_start),
+                    icon: Icons.schedule_outlined,
+                    onTap: _saving ? null : () => _pick(true),
+                  ),
+                ),
+                const SizedBox(width: DsSpacing.sm),
+                Expanded(
+                  child: _timeChoice(
+                    key: const Key('smart_end'),
+                    label: SmartRuleText.endLabel,
+                    value: _end < _start
+                        ? '${SmartRuleText.minute(_end)} · next day'
+                        : SmartRuleText.minute(_end),
+                    icon: Icons.schedule_outlined,
+                    onTap: _saving ? null : () => _pick(false),
+                  ),
+                ),
+              ],
             ),
           ],
           _error(context, _timeError, 'smart_time_error'),
         ],
+      );
+
+  Widget _timeChoice({
+    required Key key,
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback? onTap,
+  }) =>
+      DsCard(
+        key: key,
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.sm,
+          vertical: DsSpacing.xs,
+        ),
+        onTap: onTap,
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 18, color: context.dsColors.primary),
+            const SizedBox(width: DsSpacing.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(label, style: Theme.of(context).textTheme.labelSmall),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
 
   Widget _levelSection(BuildContext context) => Column(
@@ -744,29 +830,46 @@ class _SmartRuleEditorScreenState extends State<SmartRuleEditorScreen> {
     final bool selected = _action == action;
     // Unlocked is reserved: shown as not available, never selectable.
     final bool available = action != SmartRuleAction.unlocked;
+    final DsPalette palette = context.dsColors;
     // MergeSemantics: the group / selected flags land on the tile's own
     // node (the one TalkBack focuses), not on an ancestor.
-    return MergeSemantics(
-      child: Semantics(
-        inMutuallyExclusiveGroup: true,
-        selected: selected,
-        child: ListTile(
-          key: Key('smart_level_${action.storageId}'),
-          contentPadding: EdgeInsets.zero,
-          enabled: available && !_saving,
-          leading: Icon(
-            Icons.shield_outlined,
-            color: _actionColor(context, action),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DsSpacing.xs),
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected ? palette.mint : palette.surface,
+          borderRadius: BorderRadius.circular(DsRadii.md),
+          border: Border.all(
+            color: selected
+                ? palette.primary.withValues(alpha: 0.45)
+                : palette.border.withValues(alpha: 0.7),
           ),
-          title: Text(action.label),
-          subtitle: Text(SmartRuleText.actionDescription(action)),
-          trailing: selected
-              ? Icon(Icons.check_circle, color: context.dsColors.primary)
-              : null,
-          dense: true,
-          visualDensity: VisualDensity.compact,
-          minVerticalPadding: DsSpacing.xs,
-          onTap: available ? () => setState(() => _action = action) : null,
+        ),
+        child: MergeSemantics(
+          child: Semantics(
+            inMutuallyExclusiveGroup: true,
+            selected: selected,
+            child: ListTile(
+              key: Key('smart_level_${action.storageId}'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.sm,
+              ),
+              enabled: available && !_saving,
+              leading: Icon(
+                Icons.shield_outlined,
+                color: _actionColor(context, action),
+              ),
+              title: Text(action.label),
+              subtitle: Text(SmartRuleText.actionDescription(action)),
+              trailing: selected
+                  ? Icon(Icons.check_circle, color: palette.primary)
+                  : null,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              minVerticalPadding: DsSpacing.xs,
+              onTap: available ? () => setState(() => _action = action) : null,
+            ),
+          ),
         ),
       ),
     );

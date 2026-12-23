@@ -273,15 +273,13 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   controller: _name,
                   enabled: !_saving,
                   maxLength: SecurityProfile.maxNameLength,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: ProfileText.nameLabel,
+                  decoration: DsInputDecor.build(
+                    context.dsColors,
+                    label: ProfileText.nameLabel,
                     errorText: _nameError,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: DsSpacing.md,
-                      vertical: DsSpacing.md,
-                    ),
+                    compact: true,
                   ),
                   onChanged: (_) => setState(() => _nameError = null),
                 )
@@ -290,7 +288,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   header: true,
                   child: Text(
                     widget.profile!.name,
-                    style: Theme.of(context).textTheme.headlineSmall,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
               if (widget.referencingRules > 0) ...<Widget>[
@@ -322,7 +320,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               Container(
                 key: const Key('profile_editor_safety_note'),
                 padding: const EdgeInsets.symmetric(
@@ -350,10 +348,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               Text(
                 ProfileText.allLabel,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: DsSpacing.xs),
               _levelChoice(
@@ -362,10 +360,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                 value: _all,
                 onChanged: (AppSecurityLevel? v) => setState(() => _all = v),
               ),
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               Text(
                 ProfileText.appsLabel,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: DsSpacing.xs),
               if (widget.protectedApps.isEmpty)
@@ -433,14 +431,14 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   style: secondary,
                 ),
               if (_message case final String message) ...<Widget>[
-                const SizedBox(height: DsSpacing.md),
+                const SizedBox(height: DsSpacing.sm),
                 Text(
                   message,
                   key: const Key('profile_editor_message'),
                   style: TextStyle(color: context.dsColors.danger),
                 ),
               ],
-              const SizedBox(height: DsSpacing.md),
+              const SizedBox(height: DsSpacing.sm),
               SmartWideButton(
                 key: const Key('profile_editor_save'),
                 label: ProfileText.save,
@@ -466,37 +464,107 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       AppSecurityLevel.sensitive,
       AppSecurityLevel.critical,
     ];
-    return Wrap(
-      spacing: DsSpacing.xs,
-      runSpacing: DsSpacing.xs,
+    final DsPalette palette = context.dsColors;
+    final ThemeData theme = Theme.of(context);
+    return Row(
       children: <Widget>[
-        for (final AppSecurityLevel? option in options)
-          Semantics(
-            label: '$label: ${ProfileText.levelName(option)}',
-            excludeSemantics: true,
-            selected: value == option,
-            button: true,
-            child: ChoiceChip(
-              key: Key('${keyPrefix}_${option?.storageId ?? 'none'}'),
-              avatar: option == null
-                  ? null
-                  : Icon(
-                      Icons.shield_outlined,
-                      size: 16,
-                      color: switch (option) {
-                        AppSecurityLevel.sensitive => context.dsColors.warning,
-                        AppSecurityLevel.critical => context.dsColors.danger,
-                        AppSecurityLevel.standard => context.dsColors.success,
-                        null => context.dsColors.textSecondary,
-                      },
-                    ),
-              label: Text(ProfileText.levelName(option)),
-              selected: value == option,
-              selectedColor: context.dsColors.primary.withValues(alpha: 0.14),
-              onSelected: _saving ? null : (_) => onChanged(option),
+        for (int index = 0; index < options.length; index++) ...<Widget>[
+          if (index > 0) const SizedBox(width: DsSpacing.xs),
+          Expanded(
+            child: _ProfileLevelOption(
+              key: Key('${keyPrefix}_${options[index]?.storageId ?? 'none'}'),
+              label: ProfileText.levelName(options[index]),
+              semanticsLabel: '$label: ${ProfileText.levelName(options[index])}',
+              icon: options[index] == null
+                  ? Icons.remove_circle_outline
+                  : Icons.shield_outlined,
+              selected: value == options[index],
+              enabled: !_saving,
+              palette: palette,
+              theme: theme,
+              onTap: () => onChanged(options[index]),
             ),
           ),
+        ],
       ],
     );
   }
+
+}
+
+
+class _ProfileLevelOption extends StatelessWidget {
+  const _ProfileLevelOption({
+    super.key,
+    required this.label,
+    required this.semanticsLabel,
+    required this.icon,
+    required this.selected,
+    required this.enabled,
+    required this.palette,
+    required this.theme,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semanticsLabel;
+  final IconData icon;
+  final bool selected;
+  final bool enabled;
+  final DsPalette palette;
+  final ThemeData theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: semanticsLabel,
+        button: true,
+        selected: selected,
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(DsRadii.md),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.xs,
+                vertical: DsSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? palette.mint : palette.surface,
+                borderRadius: BorderRadius.circular(DsRadii.md),
+                border: Border.all(
+                  color: selected
+                      ? palette.primary.withValues(alpha: 0.45)
+                      : palette.border.withValues(alpha: 0.7),
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Icon(
+                      icon,
+                      size: 15,
+                      color: selected ? palette.primary : palette.textSecondary,
+                    ),
+                    const SizedBox(width: DsSpacing.xxs),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: selected ? palette.primary : palette.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }

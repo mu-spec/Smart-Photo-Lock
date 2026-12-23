@@ -9,6 +9,7 @@ import '../security/credentials/auth_type.dart';
 import '../security/credentials/credential_state.dart';
 import '../security/credentials/verified_attempt.dart';
 import '../services/impl/native_latency_report_channel.dart';
+import '../services/secure_window_guard.dart';
 import '../services/pending_lock_challenge.dart';
 import '../ui/screens/pattern/pattern_unlock_screen.dart';
 import '../ui/screens/pin/pin_unlock_screen.dart';
@@ -103,6 +104,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
   /// AppScope.read(context): a deactivated widget's element cannot be
   /// walked, so every teardown reference uses this cached instance.
   AppContainer? _container;
+  SecureWindowLease? _secureWindow;
 
   LockTrigger? _trigger;
   StreamSubscription<LockRequired>? _subscription;
@@ -291,7 +293,11 @@ class _LockChallengeHostState extends State<LockChallengeHost>
     // touch the BuildContext, and the cached instance is shared by
     // every safe late reference as well.
     _container = AppScope.read(context);
-    _trigger = _container?.lockTrigger;
+    final AppContainer? container = _container;
+    if (container != null) {
+      _secureWindow = SecureWindowGuard.acquire(container.overlay);
+    }
+    _trigger = container?.lockTrigger;
     _subscription = _trigger?.lockRequired.listen(_onLockRequired);
     _keyguardSubscription =
         _trigger?.keyguardDismissed.listen((_) => _onKeyguardDismissed());
@@ -458,6 +464,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
     // Fix #2: a pending readiness retry can never outlive the host.
     _cancelReadyRetry();
     final AppContainer? container = _container;
+    unawaited(_secureWindow?.release());
     if (container != null) {
       // Desired protection must outlive this widget/Activity. Hand liveness
       // back to native recovery instead of stopping the service.
@@ -673,7 +680,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
       // challenge is on screen, so the recents snapshot is protected
       // again even when the platform rebuilt the window under us.
       if (container != null) {
-        await container.overlay.setSecureWindow(true);
+        await _secureWindow?.enable();
         if (nativePending?.packageName == _lastPresentedPackage) {
           _activeNativeChallenge = nativePending;
         }
@@ -870,7 +877,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
       // snapshot blank while the challenge is on screen — the PIN dots,
       // pattern trail or protected-app state never leak through task
       // switching. Failures are tolerated (hardening, not enforcement).
-      await container.overlay.setSecureWindow(true);
+      await _secureWindow?.enable();
       latency.mark(ChallengeLatencyStage.secureWindow);
 
       _challenging = true;
@@ -1225,7 +1232,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
           return;
         }
         _activeNativeChallenge = pending;
-        await container.overlay.setSecureWindow(true);
+        await _secureWindow?.enable();
         await _handOffChallengeReady();
         return;
       }
@@ -1440,11 +1447,7 @@ class _LockChallengeHostState extends State<LockChallengeHost>
   /// Phase 5O: clears FLAG_SECURE (the lock loop ended). Failures are
   /// tolerated — hardening, not enforcement.
   Future<void> _clearSecure() async {
-    final AppContainer? container = AppScope.read(context);
-    if (container == null) {
-      return;
-    }
-    await container.overlay.setSecureWindow(false);
+    await _secureWindow?.disable();
   }
 
   /// Phase 5N: re-presents the dismissed challenge on the next frame

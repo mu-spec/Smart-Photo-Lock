@@ -217,7 +217,30 @@ Future<void> _go(WidgetTester tester, String tab) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openSecurity(WidgetTester tester) => _go(tester, 'nav_security');
+Future<void> _openSecurity(WidgetTester tester) async {
+  await _go(tester, 'nav_security');
+  await tester.tap(find.text('Security Activity').first);
+  await tester.pumpAndSettle();
+  final Finder score = find.byKey(const Key('security_center_score_details'));
+  if (score.evaluate().isNotEmpty) {
+    await tester.ensureVisible(score);
+    await tester.tap(score);
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> _openRelock(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Back to Security'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Re-lock Settings').first);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _returnToSecurityActivity(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Back to Security'));
+  await tester.pumpAndSettle();
+  await _openSecurity(tester);
+}
 
 /// Just the Security Center, for a test-specific health monitor.
 Future<void> _pumpSection(
@@ -354,6 +377,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Security Activity').first);
+        await tester.pumpAndSettle();
+        final Finder scoreDetails =
+            find.byKey(const Key('security_center_score_details'));
+        await tester.ensureVisible(scoreDetails);
+        await tester.tap(scoreDetails);
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('sc_score_how')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'no overflow');
@@ -423,14 +453,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      for (final String text in <String>[
-        'Authentication',
-        SecurityScreen.changePinTitle,
-        'Grace period',
-      ]) {
-        expect(find.text(text), findsWidgets, reason: text);
-      }
-      expect(find.byKey(const Key('grace_selector')), findsOneWidget);
+      expect(find.text('Security Activity'), findsOneWidget);
+      expect(find.text('Recommended improvements'), findsOneWidget);
+      expect(find.byKey(const Key('security_timeline_row')), findsOneWidget);
     });
   });
 
@@ -775,9 +800,11 @@ void main() {
       expect(_shownPoints(tester), 100);
       final int healthProbes = fx.watcher.getHealthCalls;
 
+      await _openRelock(tester);
       await tester.tap(_inKey('grace_selector', find.text('5 minutes')));
       await tester.pumpAndSettle();
       expect(fx.watcher.gracePeriod, const Duration(minutes: 5));
+      await _returnToSecurityActivity(tester);
       expect(_shownPoints(tester), 70);
       _expectFactor('sc_factor_relock', 10, 40);
       expect(fx.watcher.getHealthCalls, healthProbes,
@@ -786,9 +813,11 @@ void main() {
       // The next save fails: the screen rolls back and the score shows the
       // saved value, not the attempted one.
       fx.db.settingWriteError = StateError('simulated write failure');
+      await _openRelock(tester);
       await tester.tap(_inKey('grace_selector', find.text('30 seconds')));
       await tester.pumpAndSettle();
       expect(fx.watcher.gracePeriod, const Duration(minutes: 5));
+      await _returnToSecurityActivity(tester);
       expect(_shownPoints(tester), 70);
       fx.db.settingWriteError = null;
     });

@@ -159,6 +159,46 @@ abstract final class HealthPresentation {
       );
     }
     final HealthIssue? top = report.issues.isEmpty ? null : report.issues.first;
+    final List<HealthIssue> blockingIssues = report.issues
+        .where((HealthIssue issue) =>
+            issue.severity != HealthIssueSeverity.advisory)
+        .toList();
+    final HealthSignals signals = report.signals;
+    final bool intentionalNoApps =
+        blockingIssues.length == 1 &&
+        blockingIssues.single.code ==
+            HealthIssueCode.protectionNotConfigured &&
+        blockingIssues.single.cause == HealthCause.noProtectedApps &&
+        signals.protectionConfigured == false &&
+        signals.credentialConfigured == true &&
+        signals.hasProtectedApps == false;
+    if (intentionalNoApps) {
+      final bool accessibilityReady =
+          signals.accessibilityEnabled == true &&
+              signals.accessibilityConnected == true;
+      final bool detectionReady =
+          accessibilityReady || signals.usageAccessGranted == true;
+      if (report.stale || !signals.nativeHealthAvailable) {
+        return const HealthStatusView(
+          title: attentionTitle,
+          message: 'Protection checks need to be refreshed before status can '
+              'be confirmed.',
+          level: SecurityLevel.atRisk,
+        );
+      }
+      if (signals.overlayGranted != true || !detectionReady) {
+        return const HealthStatusView(
+          title: offlineTitle,
+          message: offlineMessage,
+          level: SecurityLevel.vulnerable,
+        );
+      }
+      return const HealthStatusView(
+        title: 'Not Active',
+        message: 'No apps are selected for protection.',
+        level: SecurityLevel.notSet,
+      );
+    }
     switch (report.state) {
       case ProtectionHealthState.secure:
         return const HealthStatusView(
