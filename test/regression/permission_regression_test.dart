@@ -190,6 +190,10 @@ void main() {
       expectSecurityLabel(tester, 'Usage access', 'Recommended');
       expectSecurityLabel(tester, 'Accessibility service', 'Required');
       expectSecurityLabel(tester, 'Background lock shield', 'Required');
+      expect(
+        find.text('Hide app content before unlocking; cover app hand-off.'),
+        findsOneWidget,
+      );
       expectNoRevocationAlert();
 
       await container.capabilityMonitor.dispose();

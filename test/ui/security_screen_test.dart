@@ -685,6 +685,20 @@ void main() {
     );
   });
 
+  testWidgets('Security landing reflects the saved re-lock setting',
+      (WidgetTester tester) async {
+    final AppContainer container = AppContainer.inMemory();
+    await container.lockSettings.setGracePeriod(const Duration(seconds: 30));
+    await pumpWithScope(
+      tester,
+      container: container,
+      openAuthentication: false,
+    );
+
+    expect(find.text('After 30 seconds'), findsOneWidget);
+    expect(find.text('Immediately'), findsNothing);
+  });
+
   testWidgets('Immediate is the default grace selection',
       (WidgetTester tester) async {
     final AppContainer container = AppContainer.inMemory();

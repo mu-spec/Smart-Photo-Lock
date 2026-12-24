@@ -371,6 +371,40 @@ class _IntruderSettingsScreenState extends State<IntruderSettingsScreen>
                 DsSpacing.lg,
               ),
               children: <Widget>[
+                DsCard(
+                  key: const Key('intruder_settings_intro'),
+                  padding: DsInsets.cardCompact,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      DsIconBadge(
+                        icon: Icons.shield_moon_outlined,
+                        tone: DsIconTone.amber,
+                      ),
+                      const SizedBox(width: DsSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Intruder protection',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: DsSpacing.xxs),
+                            Text(
+                              'Review the trigger, camera access and encrypted photo storage.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (!writable)
                   DsCard(
                     color: palette.warning.withValues(alpha: 0.08),

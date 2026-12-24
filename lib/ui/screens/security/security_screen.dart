@@ -175,24 +175,40 @@ class _SecurityScreenState extends State<SecurityScreen>
 
   /// The grace options offered by the Re-lock section.
   static const List<(String, Duration)> graceOptions = <(String, Duration)>[
-    ('Immediate', Duration.zero),
+    ('Immediately', Duration.zero),
     ('30 seconds', Duration(seconds: 30)),
     ('1 minute', Duration(minutes: 1)),
     ('5 minutes', Duration(minutes: 5)),
   ];
 
-  /// The current grace option's index (fallback: Immediate).
+  /// The index of the persisted option, or -1 while loading / if it is not
+  /// one of the offered values (never imply that Immediately is selected).
   int get _graceIndex {
     final int? seconds = _graceSeconds;
-    if (seconds == null || seconds <= 0) {
-      return 0;
+    if (seconds == null) {
+      return -1;
     }
     for (int i = 0; i < graceOptions.length; i++) {
       if (graceOptions[i].$2.inSeconds == seconds) {
         return i;
       }
     }
-    return 0;
+    return -1;
+  }
+
+  String get _graceSummary {
+    final int? seconds = _graceSeconds;
+    if (seconds == null) {
+      return 'Loading re-lock preference';
+    }
+    if (seconds == 0) {
+      return 'Immediately';
+    }
+    final int index = _graceIndex;
+    final String delay = index >= 0
+        ? graceOptions[index].$1.toLowerCase()
+        : '$seconds seconds';
+    return 'After $delay';
   }
 
   /// A capability that was granted before and is now missing.
@@ -914,9 +930,7 @@ class _SecurityScreenState extends State<SecurityScreen>
       (
         _SecurityCategory.relock,
         'Re-lock Settings',
-        _graceSeconds == null
-            ? 'Loading re-lock preference'
-            : 'After ${graceOptions[_graceIndex].$1.toLowerCase()}',
+        _graceSummary,
         Icons.timer_outlined,
         DsIconTone.lavender,
       ),
@@ -1153,7 +1167,7 @@ class _SecurityScreenState extends State<SecurityScreen>
             icon: Icons.layers_outlined,
             tone: DsIconTone.lavender,
             title: 'Background lock shield',
-            subtitle: 'Cover content during app hand-off.',
+            subtitle: 'Hide app content before unlocking; cover app hand-off.',
             classification: 'Required',
             status: !_capabilitiesLoaded
                 ? 'Checking'
@@ -1241,8 +1255,7 @@ class _SecurityScreenState extends State<SecurityScreen>
                       _ => 'Re-lock after 5 minutes.',
                     },
                     value: graceOptions[index].$2,
-                    selected: graceOptions[_graceIndex].$2 ==
-                        graceOptions[index].$2,
+                    selected: _graceIndex == index,
                     onSelected: _setGrace,
                   ),
                   if (index != graceOptions.length - 1)
@@ -1281,6 +1294,40 @@ class _SecurityScreenState extends State<SecurityScreen>
           ),
         ],
       _SecurityCategory.intruder => <Widget>[
+          DsCard(
+            key: const Key('intruder_protection_intro'),
+            padding: DsInsets.cardCompact,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                DsIconBadge(
+                  icon: Icons.shield_moon_outlined,
+                  tone: DsIconTone.amber,
+                ),
+                const SizedBox(width: DsSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Intruder response',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: DsSpacing.xxs),
+                      Text(
+                        'Choose whether to capture an encrypted photo or play the alarm after repeated wrong attempts.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (!_intruderLoaded)
             const ListTile(
               leading: SizedBox(
@@ -1568,6 +1615,7 @@ class _PermissionCard extends StatelessWidget {
           SecurityStatusItem(
             icon: icon,
             iconTone: tone,
+            compact: true,
             title: title,
             subtitle: subtitle,
             level: level,
@@ -1582,10 +1630,10 @@ class _PermissionCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(
-              start: 68,
+              start: 56,
               end: DsSpacing.md,
-              top: DsSpacing.xs,
-              bottom: DsSpacing.xs,
+              top: 0,
+              bottom: 0,
             ),
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,

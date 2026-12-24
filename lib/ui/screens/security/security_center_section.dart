@@ -764,11 +764,30 @@ class _HealthCard extends StatelessWidget {
       child: DsCard(
         key: const Key('security_center_health'),
         padding: DsInsets.cardCompact,
+        color: status.level.tone.colorOf(palette).withValues(alpha: 0.055),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
+              DsIconBadge(
+                icon: status.level == SecurityLevel.secured
+                    ? Icons.verified_user_outlined
+                    : status.level == SecurityLevel.vulnerable
+                        ? Icons.gpp_bad_outlined
+                        : status.level == SecurityLevel.atRisk
+                            ? Icons.warning_amber_rounded
+                            : Icons.shield_outlined,
+                tone: status.level == SecurityLevel.secured
+                    ? DsIconTone.mint
+                    : status.level == SecurityLevel.vulnerable ||
+                            status.level == SecurityLevel.atRisk
+                        ? DsIconTone.amber
+                        : DsIconTone.blue,
+                size: 36,
+                iconSize: 19,
+              ),
+              const SizedBox(width: DsSpacing.sm),
               Expanded(
                 child: Text(
                   status.title,

@@ -229,6 +229,40 @@ class _NotificationPrivacyScreenState extends State<NotificationPrivacyScreen>
           : ListView(
               padding: const EdgeInsets.all(DsSpacing.lg),
               children: <Widget>[
+                DsCard(
+                  key: const Key('np_intro'),
+                  padding: DsInsets.cardCompact,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      DsIconBadge(
+                        icon: Icons.notifications_off_outlined,
+                        tone: DsIconTone.blue,
+                      ),
+                      const SizedBox(width: DsSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Choose what protected-app alerts show',
+                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            const SizedBox(height: DsSpacing.xxs),
+                            Text(
+                              'Hide content replaces alert details with the app name and “New notification”; the lock screen shows only “New notification”. Maximum privacy shows a silent “New notification” under Smart App Lock, without the app name. These controls affect alerts, not the app screen.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: context.dsColors.textSecondary,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (!v.writable)
                   DsCard(
                     color: context.dsColors.warning.withValues(alpha: 0.08),

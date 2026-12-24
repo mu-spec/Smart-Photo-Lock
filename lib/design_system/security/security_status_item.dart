@@ -22,6 +22,7 @@ class SecurityStatusItem extends StatelessWidget {
     this.statusLabel,
     this.onTap,
     this.iconTone,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -39,54 +40,69 @@ class SecurityStatusItem extends StatelessWidget {
   /// the existing level-tinted treatment is retained.
   final DsIconTone? iconTone;
 
+  /// Tighter layout for dense but still comfortably tappable permission lists.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final DsPalette palette = context.dsColors;
     final ThemeData theme = Theme.of(context);
     final Color toneColor = level.tone.colorOf(palette);
+    final double badgeSize = compact ? 36 : 40;
     final Widget iconBadge = iconTone == null
         ? Container(
-            width: 40,
-            height: 40,
+            width: badgeSize,
+            height: badgeSize,
             decoration: BoxDecoration(
               color: toneColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(DsRadii.md),
             ),
             child: Icon(icon, size: 20, color: toneColor),
           )
-        : DsIconBadge(icon: icon, tone: iconTone!, size: 40, iconSize: 20);
+        : DsIconBadge(
+            icon: icon,
+            tone: iconTone!,
+            size: badgeSize,
+            iconSize: compact ? 18 : 20,
+          );
 
-    final Widget content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: DsSpacing.lg, vertical: DsSpacing.sm + 2),
-      child: Row(
-        children: <Widget>[
-          iconBadge,
-          const SizedBox(width: DsSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (subtitle != null) ...<Widget>[
-                  const SizedBox(height: 2),
+    final Widget content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? DsSpacing.md : DsSpacing.lg,
+          vertical: compact ? DsSpacing.xs : DsSpacing.sm + 2,
+        ),
+        child: Row(
+          children: <Widget>[
+            iconBadge,
+            SizedBox(width: compact ? DsSpacing.sm : DsSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
                   Text(
-                    subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: palette.textSecondary,
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (subtitle != null) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: DsSpacing.sm),
-          SecurityStatusPill(level: level, label: statusLabel),
-        ],
+            const SizedBox(width: DsSpacing.sm),
+            SecurityStatusPill(level: level, label: statusLabel),
+          ],
+        ),
       ),
     );
 

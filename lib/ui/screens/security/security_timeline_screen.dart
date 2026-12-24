@@ -734,7 +734,37 @@ class _TimelineList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> rows = <Widget>[];
+    final List<Widget> rows = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          DsSpacing.lg,
+          DsSpacing.md,
+          DsSpacing.lg,
+          DsSpacing.xs,
+        ),
+        child: Row(
+          children: <Widget>[
+            DsIconBadge(icon: Icons.timeline_outlined, tone: DsIconTone.mint),
+            const SizedBox(width: DsSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Security activity',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Recorded protection and security events',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.dsColors.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
     if (snapshot.historyClearPending) {
       rows.add(ListTile(
         key: const Key('security_timeline_clear_pending'),
@@ -976,14 +1006,33 @@ class _EntryTile extends StatelessWidget {
             '${e.surface == AuthAttemptSurface.protectedAppChallenge ? (e.packageName == null ? 'Protected app' : SecurityTimelineText.appLabel(e.packageName, labels)) : 'Smart App Lock'}'
             '${e.lockoutTriggered ? ' · lock-out started' : ''}'
         : text;
-    return ListTile(
-      key: Key('security_timeline_entry_${e.source.name}_${e.sourceSeq}'),
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(detached
-          ? '$subtitle\n${SecurityTimelineText.detachedOutcome}'
-          : subtitle),
-      onTap: onTap,
+    final DsPalette palette = context.dsColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: DsSpacing.md,
+        vertical: DsSpacing.xxs,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.surfaceSubtle,
+          borderRadius: BorderRadius.circular(DsRadii.md),
+          border: Border.all(color: palette.border.withValues(alpha: 0.65)),
+        ),
+        child: ListTile(
+          key: Key('security_timeline_entry_${e.source.name}_${e.sourceSeq}'),
+          leading: DsIconBadge(
+            icon: icon,
+            tone: DsIconTone.blue,
+            size: 36,
+            iconSize: 18,
+          ),
+          title: Text(title),
+          subtitle: Text(detached
+              ? '$subtitle\n${SecurityTimelineText.detachedOutcome}'
+              : subtitle),
+          onTap: onTap,
+        ),
+      ),
     );
   }
 }
